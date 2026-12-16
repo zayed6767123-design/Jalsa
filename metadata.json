@@ -1,0 +1,6 @@
+{
+  "name": "جلسة — ألعاب الجماعة بدون نت",
+  "description": "تطبيق ويب أوفلاين بالكامل لألعاب الجلسات الجماعية على جوال واحد: برا السالفة، كلمة السر، وبدون كلام.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,164 @@
+import React, { useState } from 'react';
+import { Download, Share, Smartphone, X } from 'lucide-react';
+import { usePWAInstall } from '../hooks/usePWAInstall';
+
+interface PWAInstallButtonProps {
+  variant?: 'compact' | 'full' | 'banner';
+}
+
+export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'compact' }) => {
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const [showGuide, setShowGuide] = useState(false);
+
+  // When running as an installed standalone app on the phone, hide install UI
+  if (isInstalled) {
+    return null;
+  }
+
+  const handleInstallClick = async () => {
+    if (isInstallable) {
+      await install();
+      return;
+    }
+    setShowGuide(true);
+  };
+
+  const guideModal = showGuide && (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      onClick={() => setShowGuide(false)}
+    >
+      <div
+        className="w-full max-w-sm rounded-3xl bg-[var(--bg-card)] p-6 shadow-2xl border border-[var(--border-card)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
+            {isIOS ? 'تثبيت جلسة على iPhone' : 'تثبيت جلسة كتطبيق على هاتفك'}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setShowGuide(false)}
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            aria-label="إغلاق"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {isIOS ? (
+          <ol className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed">
+            <li className="flex items-start gap-2.5">
+              <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
+              <span>
+                اضغط على زر{' '}
+                <strong className="text-[var(--text-main)] inline-flex items-center gap-1">
+                  المشاركة <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" />
+                </strong>{' '}
+                في سفاري.
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <span className="tabular-nums font-bold text-[var(--accent)]">2.</span>
+              <span>
+                اختر <strong className="text-[var(--text-main)]">إضافة إلى الصفحة الرئيسية</strong> ليعمل كتطبيق مستقل بدون إنترنت.
+              </span>
+            </li>
+          </ol>
+        ) : (
+          <div className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed">
+            <ol className="space-y-2.5">
+              <li className="flex items-start gap-2.5">
+                <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
+                <span>افتح التطبيق مباشرة من رابط الموقع في متصفح Chrome على هاتفك (وليس من نافذة معاينة).</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="tabular-nums font-bold text-[var(--accent)]">2.</span>
+                <span>
+                  اضغط على قائمة المتصفح (⋮) واختر{' '}
+                  <strong className="text-[var(--text-main)]">تثبيت التطبيق (Install App)</strong> ليظهر بأيقونة مستقلة في جوالك بدون متصفح.
+                </span>
+              </li>
+            </ol>
+            <p className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-card)] p-3 text-xs">
+              للحصول على ملف <strong className="text-[var(--text-main)]">APK</strong> مباشر للأندرويد: بعد رفع الموقع على Vercel أو Netlify، الصق رابط الموقع في{' '}
+              <span dir="ltr" className="font-bold text-[var(--accent)]">pwabuilder.com</span> لتحميل ملف APK جاهز.
+            </p>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setShowGuide(false)}
+          className="mt-5 w-full min-h-[46px] rounded-2xl bg-[var(--accent)] py-2.5 text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 cursor-pointer"
+        >
+          فهمت
+        </button>
+      </div>
+    </div>
+  );
+
+  if (variant === 'banner') {
+    return (
+      <>
+        <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-3.5 flex items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+              <Smartphone className="w-5 h-5 text-[var(--accent)]" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[var(--text-main)] truncate">
+                ثبّت «جلسة» كتطبيق على هاتفك
+              </p>
+              <p className="text-[11px] text-[var(--text-muted)] truncate">
+                أيقونة مستقلة · يعمل أوفلاين بدون إنترنت
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleInstallClick}
+            className="min-h-[42px] flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-fg)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>تثبيت</span>
+          </button>
+        </div>
+        {guideModal}
+      </>
+    );
+  }
+
+  if (variant === 'full') {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={handleInstallClick}
+          className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+        >
+          <Download className="w-4 h-4 shrink-0" />
+          <span>تثبيت التطبيق على هاتفك</span>
+        </button>
+        {guideModal}
+      </>
+    );
+  }
+
+  if (!isInstallable && !isIOS) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={handleInstallClick}
+        className="min-h-[38px] flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-1.5 text-xs font-bold text-[var(--accent-fg)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+      >
+        <Download className="w-3.5 h-3.5 shrink-0" />
+        <span>تثبيت</span>
+      </button>
+      {guideModal}
+    </>
+  );
+};
