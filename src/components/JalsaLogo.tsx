@@ -1,11 +1,17 @@
 import React from 'react';
+import { AppLanguage } from '../types/game';
 
 interface JalsaLogoProps {
   size?: 'sm' | 'md' | 'lg';
   showText?: boolean;
+  language?: AppLanguage;
 }
 
-export const JalsaLogo: React.FC<JalsaLogoProps> = ({ size = 'md', showText = true }) => {
+export const JalsaLogo: React.FC<JalsaLogoProps> = ({
+  size = 'md',
+  showText = true,
+  language = 'ar',
+}) => {
   const dim = size === 'sm' ? 'w-9 h-9' : size === 'lg' ? 'w-12 h-12' : 'w-10 h-10';
 
   return (
@@ -41,7 +47,7 @@ export const JalsaLogo: React.FC<JalsaLogoProps> = ({ size = 'md', showText = tr
 
       {showText && (
         <span className="font-display-ar text-xl font-bold tracking-tight text-[var(--text-main)] whitespace-nowrap">
-          جلسة
+          {language === 'en' ? 'Jalsa' : 'جلسة'}
         </span>
       )}
     </div>

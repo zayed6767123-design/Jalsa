@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Crown, Minus, Plus, RotateCcw, Trophy } from 'lucide-react';
+import { Award, Minus, Plus, RotateCcw } from 'lucide-react';
 import { PLAYER_ACCENTS } from '../data/gameData';
-import { Player } from '../types/game';
+import { AppLanguage, Player } from '../types/game';
 import { soundFX } from '../utils/sound';
+import { Trophy3DArt } from './GameIllustrations';
 
 interface ScoreboardViewProps {
   players: Player[];
   soundEnabled: boolean;
+  language?: AppLanguage;
   onUpdateScore: (playerId: string, delta: number) => void;
   onResetScores: () => void;
   onGoToGames: () => void;
@@ -15,11 +17,13 @@ interface ScoreboardViewProps {
 export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
   players,
   soundEnabled,
+  language = 'ar',
   onUpdateScore,
   onResetScores,
   onGoToGames,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
+  const isEn = language === 'en';
 
   const ranked = useMemo(() => [...players].sort((a, b) => b.score - a.score), [players]);
   const topScore = ranked.length > 0 ? ranked[0].score : 0;
@@ -28,11 +32,13 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display-ar text-xl font-bold text-[var(--text-main)]">
-            أفضل النقاط
+        <div className="text-start">
+          <h2 className="font-display-ar text-xl font-extrabold text-[var(--text-main)]">
+            {isEn ? 'Best Scores' : 'أفضل النقاط'}
           </h2>
-          <p className="text-xs text-[var(--text-muted)]">ترتيب اللاعبين المباشر خلال الجلسة</p>
+          <p className="text-xs text-[var(--text-muted)]">
+            {isEn ? 'Live player rankings across your session' : 'ترتيب اللاعبين المباشر خلال الجلسة'}
+          </p>
         </div>
 
         {players.length > 0 && (
@@ -48,57 +54,69 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
               onResetScores();
               setConfirmReset(false);
             }}
-            className={`min-h-[40px] flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`btn-arcade-soft min-h-[40px] flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
               confirmReset
-                ? 'border-red-500 bg-red-500 text-white'
+                ? 'border-red-600 bg-red-600 text-white'
                 : 'border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
             }`}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>{confirmReset ? 'اضغط للتأكيد' : 'تصفير'}</span>
+            <span>
+              {confirmReset ? (isEn ? 'Confirm Reset' : 'اضغط للتأكيد') : isEn ? 'Reset' : 'تصفير'}
+            </span>
           </button>
         )}
       </div>
 
       {players.length === 0 ? (
-        <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-7 text-center space-y-3 shadow-sm">
-          <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center">
-            <Trophy className="w-6 h-6 text-[var(--accent)]" />
+        <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-7 text-center space-y-3">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center">
+            <Trophy3DArt className="w-12 h-12" />
           </div>
-          <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
-            لا توجد نقاط مسجلة بعد
+          <h3 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
+            {isEn ? 'No Scores Yet' : 'لا توجد نقاط مسجلة بعد'}
           </h3>
           <p className="text-xs text-[var(--text-muted)] max-w-xs mx-auto leading-relaxed">
-            ابدأ أي لعبة، اختر التصنيف ثم أضف أسماء اللاعبين، وستظهر نقاطكم هنا تلقائياً.
+            {isEn
+              ? 'Start any game, pick a category and add player names—your points will appear here automatically.'
+              : 'ابدأ أي لعبة، اختر التصنيف ثم أضف أسماء اللاعبين، وستظهر نقاطكم هنا تلقائياً.'}
           </p>
           <button
             type="button"
             onClick={onGoToGames}
-            className="min-h-[46px] inline-flex items-center justify-center rounded-2xl bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 cursor-pointer"
+            className="btn-arcade min-h-[48px] inline-flex items-center justify-center rounded-2xl bg-[var(--accent)] px-6 text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
           >
-            اختر لعبة وابدأ
+            {isEn ? 'Choose a Game' : 'اختر لعبة وابدأ'}
           </button>
         </div>
       ) : (
         <>
           {leaders.length > 0 && (
-            <div className="rounded-3xl bg-[var(--accent)] p-5 text-[var(--accent-fg)] flex items-center justify-between gap-4 shadow-sm">
-              <div className="space-y-0.5">
-                <p className="text-xs font-semibold opacity-85">
-                  {leaders.length > 1 ? 'صدارة مشتركة' : 'صاحب أحسن نقاط'}
+            <div className="btn-arcade rounded-3xl bg-[var(--accent)] p-5 text-[var(--accent-fg)] flex items-center justify-between gap-4">
+              <div className="space-y-0.5 text-start">
+                <p className="text-xs font-bold opacity-85">
+                  {leaders.length > 1
+                    ? isEn
+                      ? 'Shared Lead'
+                      : 'صدارة مشتركة'
+                    : isEn
+                      ? 'Top Scorer'
+                      : 'صاحب أحسن نقاط'}
                 </p>
-                <h3 className="font-display-ar text-xl font-bold">
-                  {leaders.map((l) => l.name).join(' و ')}
+                <h3 className="font-display-ar text-xl font-extrabold">
+                  {leaders.map((l) => l.name).join(isEn ? ' & ' : ' و ')}
                 </h3>
-                <p className="text-xs opacity-90 tabular-nums">{topScore} نقطة</p>
+                <p className="text-xs font-bold opacity-90 tabular-nums">
+                  {isEn ? `${topScore} pts` : `${topScore} نقطة`}
+                </p>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-black/15 flex items-center justify-center shrink-0">
-                <Crown className="w-6 h-6" />
+              <div className="w-14 h-14 rounded-2xl bg-black/15 flex items-center justify-center shrink-0">
+                <Trophy3DArt className="w-10 h-10" />
               </div>
             </div>
           )}
 
-          <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] divide-y divide-[var(--border-card)] overflow-hidden shadow-sm">
+          <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] divide-y divide-[var(--border-card)] overflow-hidden">
             {ranked.map((player, index) => {
               const isFirst = index === 0 && player.score > 0;
               return (
@@ -108,7 +126,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold tabular-nums shrink-0 ${
+                      className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-extrabold tabular-nums shrink-0 ${
                         isFirst
                           ? 'bg-[var(--secondary)] text-white'
                           : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
@@ -124,7 +142,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                           player.accent || PLAYER_ACCENTS[index % PLAYER_ACCENTS.length],
                       }}
                     >
-                      {player.name.slice(0, 1)}
+                      {player.name.slice(0, 1).toUpperCase()}
                     </span>
 
                     <p className="text-sm font-bold text-[var(--text-main)] truncate">
@@ -139,13 +157,13 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                         soundFX.tap(soundEnabled);
                         onUpdateScore(player.id, -5);
                       }}
-                      aria-label={`إنقاص 5 نقاط من ${player.name}`}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                      aria-label={isEn ? `Subtract 5 points from ${player.name}` : `إنقاص 5 نقاط من ${player.name}`}
+                      className="btn-arcade-soft min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
 
-                    <span className="min-w-[38px] text-center text-sm font-bold text-[var(--accent)] tabular-nums">
+                    <span className="min-w-[38px] text-center text-sm font-extrabold text-[var(--accent)] tabular-nums">
                       {player.score}
                     </span>
 
@@ -155,8 +173,8 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                         soundFX.success(soundEnabled);
                         onUpdateScore(player.id, 5);
                       }}
-                      aria-label={`إضافة 5 نقاط لـ ${player.name}`}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer"
+                      aria-label={isEn ? `Add 5 points to ${player.name}` : `إضافة 5 نقاط لـ ${player.name}`}
+                      className="btn-arcade-soft min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>

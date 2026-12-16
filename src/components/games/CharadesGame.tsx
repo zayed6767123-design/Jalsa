@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, RefreshCw, VolumeX } from 'lucide-react';
+import { CheckCircle2, RefreshCw, Star, VolumeX, Zap } from 'lucide-react';
 import { CHARADES_ITEMS } from '../../data/gameData';
-import { AppSettings, CharadesItem, Player } from '../../types/game';
+import { AppLanguage, AppSettings, CharadesDifficulty, Player } from '../../types/game';
 import { soundFX, triggerHaptic } from '../../utils/sound';
-import { speakArabic, stopSpeech } from '../../utils/speech';
+import { speakText, stopSpeech } from '../../utils/speech';
+import { CategoryIconBadge } from '../CategoryArtwork';
 import { CircularTimer } from '../CircularTimer';
+import { CountdownOverlay } from '../CountdownOverlay';
+import { GameHudBar } from '../GameHudBar';
 import { GameResultsPodium } from '../GameResultsPodium';
 import { GameStepPlayers } from '../GameStepPlayers';
 import { PassPhoneShield } from '../PassPhoneShield';
@@ -19,17 +22,46 @@ interface CharadesGameProps {
   onBack: () => void;
 }
 
-type Stage = 'CATEGORY' | 'PLAYERS' | 'SHIELD' | 'PLAYING' | 'PICK_GUESSER' | 'RESULTS';
+type Stage =
+  | 'CATEGORY'
+  | 'PLAYERS'
+  | 'SHIELD'
+  | 'COUNTDOWN'
+  | 'PLAYING'
+  | 'PICK_GUESSER'
+  | 'RESULTS';
 
-function getDifficultyBasePoints(difficulty: CharadesItem['difficulty']): number {
+function getDifficultyBasePoints(difficulty: CharadesDifficulty): number {
   switch (difficulty) {
-    case 'صعب':
+    case 'hard':
       return 20;
-    case 'متوسط':
+    case 'medium':
       return 15;
     default:
       return 10;
   }
+}
+
+function getDifficultyStars(difficulty: CharadesDifficulty): number {
+  switch (difficulty) {
+    case 'hard':
+      return 3;
+    case 'medium':
+      return 2;
+    default:
+      return 1;
+  }
+}
+
+function getDifficultyLabel(difficulty: CharadesDifficulty, lang: AppLanguage): string {
+  if (lang === 'en') {
+    if (difficulty === 'hard') return 'Hard';
+    if (difficulty === 'medium') return 'Medium';
+    return 'Easy';
+  }
+  if (difficulty === 'hard') return 'صعب';
+  if (difficulty === 'medium') return 'متوسط';
+  return 'سهل';
 }
 
 export const CharadesGame: React.FC<CharadesGameProps> = ({
@@ -40,13 +72,33 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
   onAwardPoint,
   onBack,
 }) => {
-  const categories = useMemo(
-    () => ['الكل', ...Array.from(new Set(CHARADES_ITEMS.map((item) => item.category)))],
-    []
-  );
-  const [selectedCategory, setSelectedCategory] = useState('الكل');
+  const lang: AppLanguage = settings.language || 'ar';
+  const isEn = lang === 'en';
+
+  const categories = useMemo(() => {
+    const map = new Map<string, { id: string; ar: string; en: string; count: number }>();
+    CHARADES_ITEMS.forEach((item) => {
+      const existing = map.get(item.categoryId);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(item.categoryId, {
+          id: item.categoryId,
+          ar: item.category.ar,
+          en: item.category.en,
+          count: 1,
+        });
+      }
+    });
+    return [
+      { id: 'all', ar: 'الكل', en: 'All', count: CHARADES_ITEMS.length },
+      ...Array.from(map.values()),
+    ];
+  }, []);
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState('all');
   const [stage, setStage] = useState<Stage>('CATEGORY');
-  const [usedPrompts, setUsedPrompts] = useState<string[]>([]);
+  const [usedIds, setUsedIds] = useState<string[]>([]);
   const [turnIndex, setTurnIndex] = useState(0);
   const [roundCounter, setRoundCounter] = useState(1);
   const [timeExpired, setTimeExpired] = useState(false);
@@ -54,14 +106,17 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
   const [roundPoints, setRoundPoints] = useState<Record<string, number>>({});
   const [roundReasons, setRoundReasons] = useState<Record<string, string>>({});
 
+  const selectedCategoryObj =
+    categories.find((c) => c.id === selectedCategoryId) || categories[0];
+
   const pool = useMemo(() => {
     const filtered =
-      selectedCategory === 'الكل'
+      selectedCategoryId === 'all'
         ? CHARADES_ITEMS
-        : CHARADES_ITEMS.filter((item) => item.category === selectedCategory);
-    const unused = filtered.filter((item) => !usedPrompts.includes(item.prompt));
+        : CHARADES_ITEMS.filter((item) => item.categoryId === selectedCategoryId);
+    const unused = filtered.filter((item) => !usedIds.includes(item.id));
     return unused.length > 0 ? unused : filtered;
-  }, [selectedCategory, usedPrompts]);
+  }, [selectedCategoryId, usedIds]);
 
   const [currentIndex, setCurrentIndex] = useState(() =>
     Math.floor(Math.random() * CHARADES_ITEMS.length)
@@ -77,18 +132,24 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
   const potentialPoints = timeExpired
     ? Math.max(5, Math.round(basePts / 2))
     : basePts + (isFast ? 5 : 0);
+  const isCriticalTime = (remainingSeconds <= 5 && remainingSeconds > 0) || timeExpired;
+
+  const currentPrompt = currentItem.prompt[lang];
+  const currentCategoryName = currentItem.category[lang];
+  const diffLabel = getDifficultyLabel(currentItem.difficulty, lang);
+  const starCount = getDifficultyStars(currentItem.difficulty);
 
   useEffect(() => {
     if (stage === 'PLAYING' && settings.autoSpeak) {
-      speakArabic(currentItem.prompt);
+      speakText(currentPrompt, undefined, { language: lang });
     }
     return () => {
       stopSpeech();
     };
-  }, [stage, currentItem.prompt, settings.autoSpeak]);
+  }, [stage, currentPrompt, settings.autoSpeak, lang]);
 
   const startSession = () => {
-    soundFX.tap(settings.soundEnabled);
+    soundFX.cardDeal(settings.soundEnabled);
     setTurnIndex(0);
     setRoundCounter(1);
     setRoundPoints({});
@@ -99,8 +160,8 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
     setStage('SHIELD');
   };
 
-  const nextTurnOrResults = (advanceTurn: boolean) => {
-    setUsedPrompts((prev) => [...prev.slice(-45), currentItem.prompt]);
+  const nextTurnOrResults = (advanceTurn: boolean, keepPlaying = false) => {
+    setUsedIds((prev) => [...prev.slice(-45), currentItem.id]);
     setCurrentIndex(Math.floor(Math.random() * pool.length));
     setTimeExpired(false);
     setRemainingSeconds(settings.charadesSeconds);
@@ -113,17 +174,24 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
       }
       setTurnIndex((t) => t + 1);
     }
-    setStage('SHIELD');
+    soundFX.cardDeal(settings.soundEnabled);
+    setStage(keepPlaying ? 'PLAYING' : 'SHIELD');
   };
 
   const handleSelectGuesser = (guesserId: string | null) => {
     soundFX.success(settings.soundEnabled);
     const pts = potentialPoints;
     const actorTag = timeExpired
-      ? `تمثيل ${currentItem.difficulty} بعد الوقت (+${pts})`
+      ? isEn
+        ? `${diffLabel} act after timer (+${pts})`
+        : `تمثيل ${diffLabel} بعد الوقت (+${pts})`
       : isFast
-        ? `تمثيل ${currentItem.difficulty} سريع (+${pts})`
-        : `تمثيل ${currentItem.difficulty} (+${pts})`;
+        ? isEn
+          ? `Fast ${diffLabel} act (+${pts})`
+          : `تمثيل ${diffLabel} سريع (+${pts})`
+        : isEn
+          ? `${diffLabel} act (+${pts})`
+          : `تمثيل ${diffLabel} (+${pts})`;
 
     const updated: Record<string, number> = { ...roundPoints };
     const nextReasons: Record<string, string> = { ...roundReasons };
@@ -136,7 +204,13 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
     if (guesserId) {
       onAwardPoint(guesserId, pts);
       updated[guesserId] = (updated[guesserId] || 0) + pts;
-      const guessTag = isFast ? `عرف المشهد بسرعة (+${pts})` : `عرف المشهد (+${pts})`;
+      const guessTag = isFast
+        ? isEn
+          ? `Fast guess (+${pts})`
+          : `عرف المشهد بسرعة (+${pts})`
+        : isEn
+          ? `Guessed act (+${pts})`
+          : `عرف المشهد (+${pts})`;
       nextReasons[guesserId] = nextReasons[guesserId]
         ? `${nextReasons[guesserId]} · ${guessTag}`
         : guessTag;
@@ -147,92 +221,147 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
     nextTurnOrResults(true);
   };
 
+  const getHudState = (): { step: number; label: string } => {
+    switch (stage) {
+      case 'CATEGORY':
+        return { step: 1, label: isEn ? 'Choose Category' : 'اختيار التصنيف' };
+      case 'PLAYERS':
+        return { step: 2, label: isEn ? 'Players Setup' : 'تجهيز اللاعبين' };
+      case 'SHIELD':
+      case 'COUNTDOWN':
+      case 'PLAYING':
+      case 'PICK_GUESSER':
+        return {
+          step: 3,
+          label: isEn
+            ? `Turn ${turnIndex + 1} of ${players.length} · ${currentCategoryName}`
+            : `الدور ${turnIndex + 1} من ${players.length} · ${currentCategoryName}`,
+        };
+      default:
+        return { step: 4, label: isEn ? 'Final Results' : 'النتائج' };
+    }
+  };
+
+  const hud = getHudState();
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="min-h-[42px] flex items-center gap-1.5 rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
-        >
-          <ArrowRight className="w-4 h-4" />
-          <span>الألعاب</span>
-        </button>
-
-        <div className="text-center">
-          <h2 className="font-display-ar text-base font-bold text-[var(--text-main)]">بدون كلام</h2>
-          <p className="text-[11px] text-[var(--text-muted)]">تمثيل حركي صامت بدون صوت</p>
-        </div>
-
-        <span className="min-w-[60px] text-left text-xs font-bold text-[var(--accent)] tabular-nums">
-          {stage === 'CATEGORY'
-            ? '1 / 3'
-            : stage === 'PLAYERS'
-              ? '2 / 3'
-              : stage === 'RESULTS'
-                ? 'النتائج'
-                : `${turnIndex + 1} / ${players.length}`}
-        </span>
-      </div>
+      <GameHudBar
+        title={isEn ? 'Charades' : 'بدون كلام'}
+        phaseLabel={hud.label}
+        currentStep={hud.step}
+        totalSteps={4}
+        categoryId={
+          stage === 'CATEGORY'
+            ? undefined
+            : stage === 'PLAYING'
+              ? currentItem.categoryId
+              : selectedCategoryId
+        }
+        players={players}
+        language={lang}
+        onBack={onBack}
+      />
 
       {stage === 'CATEGORY' && (
-        <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 shadow-sm">
-          <p className="text-xs font-semibold text-[var(--accent)] mb-1">
-            الخطوة 1 · تمثيل صامت بالحركة
+        <div className="animate-card-deal game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4">
+          <p className="text-xs font-extrabold text-[var(--accent)] mb-1 text-start">
+            {isEn ? 'Step 1 · Silent Acting' : 'الخطوة 1 · تمثيل صامت بالحركة'}
           </p>
-          <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)] mb-3">
-            اختر التصنيف
+          <h3 className="font-display-ar text-lg font-extrabold text-[var(--text-main)] mb-3 text-start">
+            {isEn ? 'Choose Category' : 'اختر التصنيف'}
           </h3>
           <div className="grid grid-cols-2 gap-2.5">
-            {categories.map((cat) => {
-              const count =
-                cat === 'الكل'
-                  ? CHARADES_ITEMS.length
-                  : CHARADES_ITEMS.filter((i) => i.category === cat).length;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => {
-                    soundFX.tap(settings.soundEnabled);
-                    setSelectedCategory(cat);
-                    setStage('PLAYERS');
-                  }}
-                  className="min-h-[62px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 text-right hover:border-[var(--accent)] active:scale-[0.98] transition-all cursor-pointer flex flex-col justify-between"
-                >
-                  <span className="text-sm font-bold text-[var(--text-main)]">{cat}</span>
-                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                    {count} بطاقة
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  soundFX.tap(settings.soundEnabled);
+                  setSelectedCategoryId(cat.id);
+                  setStage('PLAYERS');
+                }}
+                className="btn-arcade-soft min-h-[74px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] p-3 text-start hover:border-[var(--accent)] cursor-pointer flex items-center gap-3"
+              >
+                <CategoryIconBadge categoryId={cat.id} size="md" />
+                <div className="min-w-0 flex-1">
+                  <span className="block text-sm font-extrabold text-[var(--text-main)] truncate">
+                    {cat[lang]}
                   </span>
-                </button>
-              );
-            })}
+                  <span className="block text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+                    {isEn ? `${cat.count} cards` : `${cat.count} بطاقة`}
+                  </span>
+                </div>
+              </button>
+            ))}
           </div>
         </div>
       )}
 
       {stage === 'PLAYERS' && (
-        <GameStepPlayers
-          players={players}
-          minPlayers={2}
-          categoryLabel={selectedCategory}
-          soundEnabled={settings.soundEnabled}
-          onAddPlayer={onAddPlayer}
-          onRemovePlayer={onRemovePlayer}
-          onBackToCategories={() => setStage('CATEGORY')}
-          onStartGame={startSession}
-        />
+        <div className="animate-card-deal">
+          <GameStepPlayers
+            players={players}
+            minPlayers={2}
+            categoryLabel={selectedCategoryObj[lang]}
+            categoryId={selectedCategoryId}
+            soundEnabled={settings.soundEnabled}
+            language={lang}
+            onAddPlayer={onAddPlayer}
+            onRemovePlayer={onRemovePlayer}
+            onBackToCategories={() => setStage('CATEGORY')}
+            onStartGame={startSession}
+          />
+        </div>
       )}
 
       {stage === 'SHIELD' && (
         <PassPhoneShield
+          dealKey={`ch-shield-${roundCounter}`}
+          categoryId={currentItem.categoryId}
           player={currentPlayer}
-          roleLabel={`دور ${turnIndex + 1} من ${players.length} · ${currentItem.category}`}
-          warningText="ممنوع الكلام أو الهمس أو أي صوت! مثّل الاسم بطريقتك وحركاتك فقط."
-          buttonLabel={currentPlayer ? `أنا ${currentPlayer.name} — اكشف البطاقة` : 'اكشف البطاقة'}
+          language={lang}
+          roleLabel={
+            isEn
+              ? `Turn ${turnIndex + 1} of ${players.length} · ${currentCategoryName}`
+              : `دور ${turnIndex + 1} من ${players.length} · ${currentCategoryName}`
+          }
+          warningText={
+            isEn
+              ? 'No talking, whispering, or sound effects! Act it out silently.'
+              : 'ممنوع الكلام أو الهمس أو أي صوت! مثّل الاسم بطريقتك وحركاتك فقط.'
+          }
+          buttonLabel={
+            currentPlayer
+              ? isEn
+                ? `I'm ${currentPlayer.name} — Reveal Card`
+                : `أنا ${currentPlayer.name} — اكشف البطاقة`
+              : isEn
+                ? 'Reveal Card'
+                : 'اكشف البطاقة'
+          }
           onReveal={() => {
             soundFX.tap(settings.soundEnabled);
             triggerHaptic(settings.vibrationEnabled, 20);
+            setStage('COUNTDOWN');
+          }}
+        />
+      )}
+
+      {stage === 'COUNTDOWN' && (
+        <CountdownOverlay
+          language={lang}
+          soundEnabled={settings.soundEnabled}
+          vibrationEnabled={settings.vibrationEnabled}
+          title={
+            currentPlayer
+              ? isEn
+                ? `${currentPlayer.name}'s Turn`
+                : `دور ${currentPlayer.name}`
+              : undefined
+          }
+          onComplete={() => {
+            soundFX.cardDeal(settings.soundEnabled);
             setTimeExpired(false);
             setRemainingSeconds(settings.charadesSeconds);
             setStage('PLAYING');
@@ -241,28 +370,55 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
       )}
 
       {stage === 'PLAYING' && (
-        <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 flex flex-col items-center text-center gap-4 shadow-sm">
-          <div className="w-full flex items-center justify-between text-xs font-semibold">
-            <span className="text-[var(--accent)]">
-              {currentItem.category} · {currentItem.difficulty}
-            </span>
-            <span className="tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
-              +{potentialPoints} نقطة {isFast ? '⚡ سرعة' : ''}
+        <div
+          key={`ch-card-${roundCounter}-${currentItem.id}`}
+          className={`animate-card-deal game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-5 flex flex-col items-center text-center gap-4 ${
+            isCriticalTime ? 'urgent-card-ring' : ''
+          }`}
+        >
+          <div className="w-full flex items-center justify-between text-xs font-extrabold">
+            <div className="inline-flex items-center gap-2 text-[var(--accent)]">
+              <CategoryIconBadge categoryId={currentItem.categoryId} size="sm" />
+              <span>{currentCategoryName}</span>
+              <span className="inline-flex items-center gap-0.5 text-amber-500" aria-label={diffLabel}>
+                {Array.from({ length: 3 }, (_, idx) => (
+                  <Star
+                    key={idx}
+                    className={`w-3.5 h-3.5 ${
+                      idx < starCount ? 'fill-amber-400 text-amber-400' : 'text-[var(--border-card)]'
+                    }`}
+                  />
+                ))}
+              </span>
+            </div>
+            <span className="tabular-nums inline-flex items-center gap-1 font-extrabold text-emerald-600 dark:text-emerald-400">
+              {isFast && <Zap className="w-3.5 h-3.5" />}
+              <span>
+                {isEn ? `+${potentialPoints} pts` : `+${potentialPoints} نقطة`}
+              </span>
             </span>
           </div>
 
-          <div className="w-full rounded-2xl bg-[var(--secondary-soft)] border border-[var(--secondary)]/25 py-5 px-4 space-y-3">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--secondary)]">
+          {/* Physical Stage Prompt Playing Card */}
+          <div className="w-full rounded-3xl border-2 border-[var(--secondary)]/45 bg-[var(--secondary-soft)] overflow-hidden shadow-md">
+            <div className="bg-[var(--secondary)] px-4 py-2 text-white flex items-center justify-center gap-1.5 text-[11px] font-extrabold">
               <VolumeX className="w-3.5 h-3.5" />
               <span>
-                مثّل بدون صوت{currentPlayer ? ` · يمثّل: ${currentPlayer.name}` : ''}
+                {isEn ? 'ACT SILENTLY' : 'تمثيل صامت'}
+                {currentPlayer ? ` · ${currentPlayer.name}` : ''}
               </span>
             </div>
-            <h3 className="font-display-ar text-3xl font-bold text-[var(--text-main)] leading-snug">
-              {currentItem.prompt}
-            </h3>
-            <div>
-              <SpeakButton text={currentItem.prompt} label="اسمع البطاقة" />
+            <div className="py-6 px-4 space-y-3">
+              <h3 className="font-display-ar text-3xl font-extrabold text-[var(--text-main)] leading-snug">
+                {currentPrompt}
+              </h3>
+              <div>
+                <SpeakButton
+                  text={currentPrompt}
+                  label={isEn ? 'Hear Card' : 'اسمع البطاقة'}
+                  language={lang}
+                />
+              </div>
             </div>
           </div>
 
@@ -271,18 +427,21 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
             autoStart={true}
             soundEnabled={settings.soundEnabled}
             vibrationEnabled={settings.vibrationEnabled}
-            resetKey={`${roundCounter}-${currentItem.prompt}`}
+            language={lang}
+            resetKey={`${roundCounter}-${currentItem.id}`}
             onTick={setRemainingSeconds}
             onExpire={() => setTimeExpired(true)}
           />
 
           {timeExpired && (
-            <p className="w-full rounded-xl bg-red-500/10 border border-red-500/30 px-3 py-2 text-xs font-bold text-red-500">
-              انتهى الوقت! (نصف النقاط فقط عند التخمين)
+            <p className="animate-stamp-in w-full rounded-xl bg-red-500/10 border border-red-500/30 px-3 py-2 text-xs font-extrabold text-red-500">
+              {isEn
+                ? "Time's up! (Half points only on guess)"
+                : 'انتهى الوقت! (نصف النقاط فقط عند التخمين)'}
             </p>
           )}
 
-          <div className="w-full grid grid-cols-2 gap-2.5">
+          <div className="w-full grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => {
@@ -290,48 +449,52 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
                 triggerHaptic(settings.vibrationEnabled, [30, 40, 30]);
                 setStage('PICK_GUESSER');
               }}
-              className="col-span-2 min-h-[50px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 cursor-pointer"
+              className="btn-arcade col-span-2 min-h-[54px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-5 text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
             >
               <CheckCircle2 className="w-5 h-5" />
-              <span>عرفوها! (+{potentialPoints} نقطة)</span>
+              <span>
+                {isEn
+                  ? `Guessed It! (+${potentialPoints} pts)`
+                  : `عرفوها! (+${potentialPoints} نقطة)`}
+              </span>
             </button>
 
             <button
               type="button"
-              onClick={() => {
-                soundFX.tap(settings.soundEnabled);
-                nextTurnOrResults(false);
-              }}
-              className="min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] text-xs font-bold text-[var(--text-main)] cursor-pointer"
+              onClick={() => nextTurnOrResults(false, true)}
+              className="btn-arcade-soft min-h-[46px] flex items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] text-xs font-extrabold text-[var(--text-main)] cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>بطاقة أخرى</span>
+              <span>{isEn ? 'Next Card' : 'بطاقة أخرى'}</span>
             </button>
 
             <button
               type="button"
-              onClick={() => {
-                soundFX.tap(settings.soundEnabled);
-                nextTurnOrResults(true);
-              }}
-              className="min-h-[44px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+              onClick={() => nextTurnOrResults(true)}
+              className="btn-arcade-soft min-h-[46px] rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-extrabold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
             >
-              تخطي الدور ←
+              {isEn ? 'Skip Turn →' : 'تخطي الدور ←'}
             </button>
           </div>
         </div>
       )}
 
       {stage === 'PICK_GUESSER' && (
-        <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 text-center space-y-4 shadow-sm">
+        <div className="animate-card-deal game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-5 text-center space-y-4">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold text-[var(--accent)] tabular-nums">
-              +{potentialPoints} نقطة لكل من الممثل واللي عرفها
+            <p className="animate-stamp-in inline-block rounded-xl bg-emerald-500/15 px-3 py-1 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+              {isEn
+                ? `+${potentialPoints} pts each for actor & guesser`
+                : `+${potentialPoints} نقطة لكل من الممثل واللي عرفها`}
             </p>
-            <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)] mt-1">
-              من اللي عرف التمثيل أولاً؟
+            <h3 className="font-display-ar text-lg font-extrabold text-[var(--text-main)] mt-1">
+              {isEn ? 'Who guessed the act first?' : 'من اللي عرف التمثيل أولاً؟'}
             </h3>
-            <SpeakButton text="من اللي عرف التمثيل أولاً؟" label="اسمع" />
+            <SpeakButton
+              text={isEn ? 'Who guessed the act first?' : 'من اللي عرف التمثيل أولاً؟'}
+              label={isEn ? 'Listen' : 'اسمع'}
+              language={lang}
+            />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {otherPlayers.map((p) => (
@@ -339,11 +502,11 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSelectGuesser(p.id)}
-                  className="flex-1 min-h-[48px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm font-bold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer truncate"
+                  className="btn-arcade-soft flex-1 min-h-[50px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer truncate"
                 >
                   {p.name}
                 </button>
-                <SpeakButton variant="icon" text={p.name} />
+                <SpeakButton variant="icon" text={p.name} language={lang} />
               </div>
             ))}
           </div>
@@ -352,20 +515,24 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
             onClick={() => handleSelectGuesser(null)}
             className="min-h-[40px] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
           >
-            نقاط لـ {currentPlayer?.name} فقط
+            {isEn ? `Points for ${currentPlayer?.name} only` : `نقاط لـ ${currentPlayer?.name} فقط`}
           </button>
         </div>
       )}
 
       {stage === 'RESULTS' && (
-        <GameResultsPodium
-          title="نتائج بدون كلام"
-          players={players}
-          roundPointsMap={roundPoints}
-          roundReasonsMap={roundReasons}
-          onPlayAgain={startSession}
-          onExitToGames={onBack}
-        />
+        <div className="animate-card-deal">
+          <GameResultsPodium
+            title={isEn ? 'Charades Results' : 'نتائج بدون كلام'}
+            players={players}
+            language={lang}
+            soundEnabled={settings.soundEnabled}
+            roundPointsMap={roundPoints}
+            roundReasonsMap={roundReasons}
+            onPlayAgain={startSession}
+            onExitToGames={onBack}
+          />
+        </div>
       )}
     </div>
   );

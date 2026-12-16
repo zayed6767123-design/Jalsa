@@ -1,8 +1,8 @@
-import { ThemeId } from '../types/game';
+import { LocalizedText, ThemeId } from '../types/game';
 
 export interface AppTheme {
   id: ThemeId;
-  name: string;
+  name: LocalizedText;
   swatchPrimary: string;
   swatchSecondary: string;
   isDark: boolean;
@@ -26,7 +26,7 @@ export interface AppTheme {
 export const APP_THEMES: AppTheme[] = [
   {
     id: 'indigo-coral',
-    name: 'نيلي وأبيض عصري',
+    name: { ar: 'نيلي وأبيض عصري', en: 'Modern Indigo & White' },
     swatchPrimary: '#4F46E5',
     swatchSecondary: '#F4F5F9',
     isDark: false,
@@ -48,7 +48,7 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'olive-gold',
-    name: 'أخضر زيتي وذهبي فاتح',
+    name: { ar: 'أخضر زيتي وذهبي فاتح', en: 'Olive Green & Soft Gold' },
     swatchPrimary: '#4A5D36',
     swatchSecondary: '#EBD18A',
     isDark: true,
@@ -70,7 +70,7 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'burgundy-black',
-    name: 'برغندي وأسود',
+    name: { ar: 'برغندي وأسود', en: 'Burgundy & Black' },
     swatchPrimary: '#9E1B42',
     swatchSecondary: '#111013',
     isDark: true,
@@ -92,7 +92,7 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'turquoise-beige',
-    name: 'تركواز وبيج',
+    name: { ar: 'تركواز وبيج', en: 'Turquoise & Warm Beige' },
     swatchPrimary: '#0D9488',
     swatchSecondary: '#EFE6D5',
     isDark: false,
@@ -114,7 +114,7 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'navy-sky',
-    name: 'كحلي وسماوي',
+    name: { ar: 'كحلي وسماوي', en: 'Deep Navy & Sky Blue' },
     swatchPrimary: '#0F172A',
     swatchSecondary: '#38BDF8',
     isDark: true,
@@ -136,7 +136,7 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'charcoal-peach',
-    name: 'فحمي وخوخي دافئ',
+    name: { ar: 'فحمي وخوخي دافئ', en: 'Charcoal & Warm Peach' },
     swatchPrimary: '#18181B',
     swatchSecondary: '#FB923C',
     isDark: true,
@@ -158,7 +158,7 @@ export const APP_THEMES: AppTheme[] = [
   },
   {
     id: 'plum-rose',
-    name: 'بنفسجي ملكي ووردي ناعم',
+    name: { ar: 'بنفسجي ملكي ووردي ناعم', en: 'Royal Plum & Soft Rose' },
     swatchPrimary: '#7C3AED',
     swatchSecondary: '#F7F3FA',
     isDark: false,

@@ -28,6 +28,12 @@
 
   body {
     background-color: var(--bg-app);
+    background-image:
+      radial-gradient(circle at 18% 12%, var(--accent-soft) 0%, transparent 42%),
+      radial-gradient(circle at 84% 22%, var(--secondary-soft) 0%, transparent 38%),
+      radial-gradient(var(--border-card) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 22px 22px;
+    background-attachment: fixed;
     color: var(--text-main);
     min-height: 100dvh;
     overflow-x: hidden;
@@ -53,6 +59,149 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Tactile 3D Arcade Buttons & Game Board Surfaces */
+.game-surface {
+  box-shadow:
+    0 6px 0 var(--border-card),
+    0 14px 28px -12px rgba(0, 0, 0, 0.18);
+}
+
+.btn-arcade {
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.24);
+}
+.btn-arcade:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+.btn-arcade:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.24);
+}
+
+.btn-arcade-soft {
+  transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.15s ease;
+  box-shadow: 0 4px 0 var(--border-card);
+}
+.btn-arcade-soft:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--border-card);
+}
+
+.btn-arcade-danger {
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  box-shadow: 0 5px 0 #991B1B;
+}
+.btn-arcade-danger:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #991B1B;
+}
+
+/* 3D Card Flip Mechanics */
+.perspective-1000 {
+  perspective: 1100px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+@keyframes urgentHalo {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+
+.animate-urgent-halo {
+  animation: urgentHalo 0.85s ease-in-out infinite;
+}
+
+@keyframes cardDeal {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.95) rotate(-1.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+.animate-card-deal {
+  animation: cardDeal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes stampIn {
+  0% {
+    opacity: 0;
+    transform: scale(1.35) rotate(-6deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.96) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.animate-stamp-in {
+  animation: stampIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes countdownPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-countdown-pop {
+  animation: countdownPop 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes screenShake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-7px) rotate(-0.6deg); }
+  36% { transform: translateX(6px) rotate(0.6deg); }
+  54% { transform: translateX(-5px) rotate(-0.4deg); }
+  72% { transform: translateX(4px) rotate(0.4deg); }
+}
+
+.animate-screen-shake {
+  animation: screenShake 0.34s ease-out both;
+}
+
+.urgent-card-ring {
+  border-color: rgba(239, 68, 68, 0.72) !important;
+  box-shadow:
+    0 6px 0 rgba(239, 68, 68, 0.32),
+    0 0 0 4px rgba(239, 68, 68, 0.14);
 }
 
 @media (prefers-reduced-motion: reduce) {

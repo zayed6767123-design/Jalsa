@@ -1,22 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
-import { isSpeechSupported, speakArabic, stopSpeech } from '../utils/speech';
+import { AppLanguage } from '../types/game';
+import { isSpeechSupported, speakText, stopSpeech } from '../utils/speech';
 
 interface SpeakButtonProps {
   text: string;
   label?: string;
+  language?: AppLanguage;
   variant?: 'pill' | 'icon';
   className?: string;
 }
 
 export const SpeakButton: React.FC<SpeakButtonProps> = ({
   text,
-  label = 'اسمع',
+  label,
+  language = 'ar',
   variant = 'pill',
   className = '',
 }) => {
   const [speaking, setSpeaking] = useState(false);
   const [unsupported, setUnsupported] = useState(false);
+
+  const isEn = language === 'en';
+  const defaultLabel = label ?? (isEn ? 'Listen' : 'اسمع');
+  const speakingLabel = isEn ? 'Speaking...' : 'جاري النطق...';
+  const unsupportedLabel = isEn ? 'Voice not supported' : 'الصوت غير مدعوم هنا';
 
   useEffect(() => {
     setSpeaking(false);
@@ -41,13 +49,17 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
     }
 
     setSpeaking(true);
-    const started = speakArabic(text, {
-      onStart: () => setSpeaking(true),
-      onEnd: () => setSpeaking(false),
-      onError: () => {
-        setSpeaking(false);
+    const started = speakText(
+      text,
+      {
+        onStart: () => setSpeaking(true),
+        onEnd: () => setSpeaking(false),
+        onError: () => {
+          setSpeaking(false);
+        },
       },
-    });
+      { language }
+    );
 
     if (!started) {
       setSpeaking(false);
@@ -61,8 +73,8 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
       <button
         type="button"
         onClick={handlePress}
-        aria-label={`استماع: ${text}`}
-        title={unsupported ? 'الصوت غير مدعوم هنا' : `اسمع: ${text}`}
+        aria-label={isEn ? `Listen: ${text}` : `استماع: ${text}`}
+        title={unsupported ? unsupportedLabel : `${defaultLabel}: ${text}`}
         className={`min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
           speaking
             ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
@@ -87,12 +99,12 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
       {unsupported ? (
         <>
           <VolumeX className="w-4 h-4 text-red-500" />
-          <span>الصوت غير مدعوم هنا</span>
+          <span>{unsupportedLabel}</span>
         </>
       ) : (
         <>
           <Volume2 className={`w-4 h-4 ${speaking ? 'animate-pulse' : ''}`} />
-          <span>{speaking ? 'جاري النطق...' : label}</span>
+          <span>{speaking ? speakingLabel : defaultLabel}</span>
         </>
       )}
     </button>

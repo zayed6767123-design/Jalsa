@@ -1,14 +1,21 @@
 import React, { useState } from 'react';
 import { Download, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { AppLanguage } from '../types/game';
 
 interface PWAInstallButtonProps {
   variant?: 'compact' | 'full' | 'banner';
+  language?: AppLanguage;
 }
 
-export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'compact' }) => {
+export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
+  variant = 'compact',
+  language = 'ar',
+}) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+
+  const isEn = language === 'en';
 
   // When running as an installed standalone app on the phone, hide install UI
   if (isInstalled) {
@@ -34,13 +41,19 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
       >
         <div className="flex items-center justify-between gap-4">
           <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
-            {isIOS ? 'تثبيت جلسة على iPhone' : 'تثبيت جلسة كتطبيق على هاتفك'}
+            {isEn
+              ? isIOS
+                ? 'Install Jalsa on iPhone'
+                : 'Install Jalsa as an App'
+              : isIOS
+                ? 'تثبيت جلسة على iPhone'
+                : 'تثبيت جلسة كتطبيق على هاتفك'}
           </h3>
           <button
             type="button"
             onClick={() => setShowGuide(false)}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-            aria-label="إغلاق"
+            aria-label={isEn ? 'Close' : 'إغلاق'}
           >
             <X className="w-5 h-5" />
           </button>
@@ -51,17 +64,39 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             <li className="flex items-start gap-2.5">
               <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
               <span>
-                اضغط على زر{' '}
-                <strong className="text-[var(--text-main)] inline-flex items-center gap-1">
-                  المشاركة <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" />
-                </strong>{' '}
-                في سفاري.
+                {isEn ? (
+                  <>
+                    Tap the{' '}
+                    <strong className="text-[var(--text-main)] inline-flex items-center gap-1">
+                      Share <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" />
+                    </strong>{' '}
+                    button in Safari.
+                  </>
+                ) : (
+                  <>
+                    اضغط على زر{' '}
+                    <strong className="text-[var(--text-main)] inline-flex items-center gap-1">
+                      المشاركة <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" />
+                    </strong>{' '}
+                    في سفاري.
+                  </>
+                )}
               </span>
             </li>
             <li className="flex items-start gap-2.5">
               <span className="tabular-nums font-bold text-[var(--accent)]">2.</span>
               <span>
-                اختر <strong className="text-[var(--text-main)]">إضافة إلى الصفحة الرئيسية</strong> ليعمل كتطبيق مستقل بدون إنترنت.
+                {isEn ? (
+                  <>
+                    Choose <strong className="text-[var(--text-main)]">Add to Home Screen</strong>{' '}
+                    to play standalone offline anytime.
+                  </>
+                ) : (
+                  <>
+                    اختر <strong className="text-[var(--text-main)]">إضافة إلى الصفحة الرئيسية</strong>{' '}
+                    ليعمل كتطبيق مستقل بدون إنترنت.
+                  </>
+                )}
               </span>
             </li>
           </ol>
@@ -70,20 +105,31 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             <ol className="space-y-2.5">
               <li className="flex items-start gap-2.5">
                 <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
-                <span>افتح التطبيق مباشرة من رابط الموقع في متصفح Chrome على هاتفك (وليس من نافذة معاينة).</span>
+                <span>
+                  {isEn
+                    ? 'Open the site directly in Chrome on your phone (not an in-app browser).'
+                    : 'افتح التطبيق مباشرة من رابط الموقع في متصفح Chrome على هاتفك (وليس من نافذة معاينة).'}
+                </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="tabular-nums font-bold text-[var(--accent)]">2.</span>
                 <span>
-                  اضغط على قائمة المتصفح (⋮) واختر{' '}
-                  <strong className="text-[var(--text-main)]">تثبيت التطبيق (Install App)</strong> ليظهر بأيقونة مستقلة في جوالك بدون متصفح.
+                  {isEn ? (
+                    <>
+                      Tap the browser menu (⋮) and choose{' '}
+                      <strong className="text-[var(--text-main)]">Install App</strong> to add an
+                      offline standalone icon on your home screen.
+                    </>
+                  ) : (
+                    <>
+                      اضغط على قائمة المتصفح (⋮) واختر{' '}
+                      <strong className="text-[var(--text-main)]">تثبيت التطبيق (Install App)</strong>{' '}
+                      ليظهر بأيقونة مستقلة في جوالك بدون متصفح.
+                    </>
+                  )}
                 </span>
               </li>
             </ol>
-            <p className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-card)] p-3 text-xs">
-              للحصول على ملف <strong className="text-[var(--text-main)]">APK</strong> مباشر للأندرويد: بعد رفع الموقع على Vercel أو Netlify، الصق رابط الموقع في{' '}
-              <span dir="ltr" className="font-bold text-[var(--accent)]">pwabuilder.com</span> لتحميل ملف APK جاهز.
-            </p>
           </div>
         )}
 
@@ -92,7 +138,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
           onClick={() => setShowGuide(false)}
           className="mt-5 w-full min-h-[46px] rounded-2xl bg-[var(--accent)] py-2.5 text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 cursor-pointer"
         >
-          فهمت
+          {isEn ? 'Got it' : 'فهمت'}
         </button>
       </div>
     </div>
@@ -106,12 +152,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5 text-[var(--accent)]" />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 text-start">
               <p className="text-xs font-bold text-[var(--text-main)] truncate">
-                ثبّت «جلسة» كتطبيق على هاتفك
+                {isEn ? 'Install Jalsa on your phone' : 'ثبّت «جلسة» كتطبيق على هاتفك'}
               </p>
               <p className="text-[11px] text-[var(--text-muted)] truncate">
-                أيقونة مستقلة · يعمل أوفلاين بدون إنترنت
+                {isEn
+                  ? 'Standalone app icon · Plays 100% offline'
+                  : 'أيقونة مستقلة · يعمل أوفلاين بدون إنترنت'}
               </p>
             </div>
           </div>
@@ -122,7 +170,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             className="min-h-[42px] flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-bold text-[var(--accent-fg)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>تثبيت</span>
+            <span>{isEn ? 'Install' : 'تثبيت'}</span>
           </button>
         </div>
         {guideModal}
@@ -139,7 +187,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
           className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
         >
           <Download className="w-4 h-4 shrink-0" />
-          <span>تثبيت التطبيق على هاتفك</span>
+          <span>{isEn ? 'Install App on Your Phone' : 'تثبيت التطبيق على هاتفك'}</span>
         </button>
         {guideModal}
       </>
@@ -156,7 +204,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
         className="min-h-[38px] flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-1.5 text-xs font-bold text-[var(--accent-fg)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
-        <span>تثبيت</span>
+        <span>{isEn ? 'Install' : 'تثبيت'}</span>
       </button>
       {guideModal}
     </>

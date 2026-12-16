@@ -4,20 +4,24 @@ import {
   Copy,
   ExternalLink,
   Gamepad2,
-  KeyRound,
+  Play,
   Settings,
-  Theater,
   Trophy,
   Users,
-  EyeOff,
   X,
 } from 'lucide-react';
 import { BARA_ALSALFA_CATEGORIES, PLAYER_ACCENTS } from './data/gameData';
 import { getThemeById } from './data/themes';
 import { APP_VERSION } from './data/version';
-import { AppSettings, GameId, Player, TabId } from './types/game';
+import { AppLanguage, AppSettings, GameId, Player, TabId } from './types/game';
 import { soundFX } from './utils/sound';
 import { setSpeechPreferences } from './utils/speech';
+import {
+  BaraAlSalfa3DArt,
+  Charades3DArt,
+  SecretWord3DArt,
+  Trophy3DArt,
+} from './components/GameIllustrations';
 import { JalsaLogo } from './components/JalsaLogo';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -33,6 +37,7 @@ const STORAGE_KEYS = {
 };
 
 const DEFAULT_SETTINGS: AppSettings = {
+  language: 'ar',
   soundEnabled: true,
   vibrationEnabled: true,
   autoSpeak: false,
@@ -67,7 +72,9 @@ export default function App() {
   const [showSnapModal, setShowSnapModal] = useState(false);
   const [copiedSnap, setCopiedSnap] = useState(false);
 
-  // Apply chosen dual-color theme variables globally
+  const lang: AppLanguage = settings.language || 'ar';
+  const isEn = lang === 'en';
+
   useEffect(() => {
     const theme = getThemeById(settings.themeId);
     const root = document.documentElement;
@@ -81,11 +88,21 @@ export default function App() {
   }, [settings.themeId]);
 
   useEffect(() => {
+    const root = document.documentElement;
+    root.lang = lang;
+    root.dir = isEn ? 'ltr' : 'rtl';
+    document.title = isEn
+      ? 'Jalsa — Offline Party Games | جلسة'
+      : 'جلسة — ألعاب الجماعة بدون نت | Jalsa Party Game';
+  }, [lang, isEn]);
+
+  useEffect(() => {
     setSpeechPreferences({
       voiceURI: settings.voiceURI,
       rate: settings.voiceRate,
+      language: lang,
     });
-  }, [settings.voiceURI, settings.voiceRate]);
+  }, [settings.voiceURI, settings.voiceRate, lang]);
 
   const handleCopySnap = async () => {
     soundFX.success(settings.soundEnabled);
@@ -147,7 +164,7 @@ export default function App() {
 
   const handleResetAllData = () => {
     setPlayers([]);
-    setSettings(DEFAULT_SETTINGS);
+    setSettings((prev) => ({ ...DEFAULT_SETTINGS, language: prev.language }));
     setActiveGame(null);
   };
 
@@ -161,6 +178,12 @@ export default function App() {
     soundFX.tap(settings.soundEnabled);
     setActiveGame(id);
     setActiveTab('home');
+  };
+
+  const toggleLanguage = () => {
+    soundFX.tap(settings.soundEnabled);
+    const nextLang: AppLanguage = isEn ? 'ar' : 'en';
+    setSettings((prev) => ({ ...prev, language: nextLang, voiceURI: 'auto' }));
   };
 
   const topPlayer =
@@ -207,22 +230,22 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh bg-[var(--bg-app)] text-[var(--text-main)] flex flex-col">
+    <div className="min-h-dvh text-[var(--text-main)] flex flex-col">
       {/* Compact Sticky Top App Bar */}
       <header
         className="sticky top-0 z-30 h-14 backdrop-blur-md border-b border-[var(--border-card)]"
         style={{ backgroundColor: 'var(--bg-header)' }}
       >
-        <div className="max-w-4xl mx-auto h-full px-4 flex items-center justify-between gap-4">
+        <div className="max-w-4xl mx-auto h-full px-4 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => switchTab('home')}
             className="cursor-pointer shrink-0"
           >
-            <JalsaLogo size="sm" showText={true} />
+            <JalsaLogo size="sm" showText={true} language={lang} />
           </button>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-[var(--text-muted)]">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-bold text-[var(--text-muted)]">
             <button
               type="button"
               onClick={() => switchTab('home')}
@@ -230,7 +253,7 @@ export default function App() {
                 activeTab === 'home' ? 'text-[var(--accent)]' : ''
               }`}
             >
-              الألعاب
+              {isEn ? 'Games' : 'الألعاب'}
             </button>
             <button
               type="button"
@@ -239,7 +262,7 @@ export default function App() {
                 activeTab === 'scoreboard' ? 'text-[var(--accent)]' : ''
               }`}
             >
-              أفضل النقاط
+              {isEn ? 'Best Scores' : 'أفضل النقاط'}
             </button>
             <button
               type="button"
@@ -248,12 +271,22 @@ export default function App() {
                 activeTab === 'settings' ? 'text-[var(--accent)]' : ''
               }`}
             >
-              الإعدادات
+              {isEn ? 'Settings' : 'الإعدادات'}
             </button>
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
-            <PWAInstallButton variant="compact" />
+            <PWAInstallButton variant="compact" language={lang} />
+
+            {/* Quick 1-tap AR / EN toggle */}
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              aria-label={isEn ? 'التبديل إلى العربية' : 'Switch to English'}
+              className="btn-arcade-soft min-h-[38px] min-w-[42px] flex items-center justify-center rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+            >
+              {isEn ? 'ع' : 'EN'}
+            </button>
 
             {/* Snapchat primary button beside People icon */}
             <button
@@ -262,8 +295,8 @@ export default function App() {
                 soundFX.tap(settings.soundEnabled);
                 setShowSnapModal(true);
               }}
-              aria-label="اقتراحات الألعاب عبر سناب شات"
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-[#FFFC00] border border-black/10 text-[#11131A] hover:bg-[#F3F000] active:scale-[0.97] transition-all cursor-pointer shrink-0"
+              aria-label={isEn ? 'Game ideas via Snapchat' : 'اقتراحات الألعاب عبر سناب شات'}
+              className="btn-arcade-soft min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-[#FFFC00] border-2 border-black/15 text-[#11131A] hover:bg-[#F3F000] cursor-pointer shrink-0"
             >
               <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor" aria-hidden="true">
                 <path d="M12.166 2c2.596 0 4.654 1.662 4.97 4.49.112.99.048 2.092-.014 2.917-.012.164.087.318.248.359.354.09.751.01 1.091-.158.245-.12.536-.082.717.122.248.28.18.71-.14.922-.476.314-1.08.532-1.456.83-.217.173-.253.478-.093.704.745 1.051 1.773 1.98 3.047 2.416.365.125.575.505.456.872-.166.512-.81.797-1.49.946-.471.104-.844.364-.958.823-.091.367-.372.642-.747.694-.774.107-1.466.332-2.093.777-.78.554-1.693 1.055-3.443 1.055s-2.663-.5-3.443-1.055c-.627-.445-1.319-.67-2.093-.777-.375-.052-.656-.327-.747-.694-.114-.459-.487-.719-.958-.823-.68-.149-1.324-.434-1.49-.946-.119-.367.091-.747.456-.872 1.274-.436 2.302-1.365 3.047-2.416.16-.226.124-.531-.093-.704-.376-.298-.98-.516-1.456-.83-.32-.212-.388-.642-.14-.922.181-.204.472-.242.717-.122.34.168.737.248 1.091.158.161-.041.26-.195.248-.359-.062-.825-.126-1.927-.014-2.917C7.512 3.662 9.57 2 12.166 2Z" />
@@ -273,8 +306,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => switchTab('scoreboard')}
-              aria-label="اللاعبون والنقاط"
-              className="min-h-[38px] flex items-center gap-1.5 rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-bold text-[var(--text-main)] cursor-pointer whitespace-nowrap"
+              aria-label={isEn ? 'Players & Scores' : 'اللاعبون والنقاط'}
+              className="btn-arcade-soft min-h-[38px] flex items-center gap-1.5 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--text-main)] cursor-pointer whitespace-nowrap"
             >
               <Users className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span className="tabular-nums">{players.length}</span>
@@ -290,104 +323,129 @@ export default function App() {
         {activeTab === 'home' && !activeGame && (
           <div className="space-y-4">
             <div className="flex items-end justify-between gap-3 pt-1">
-              <div>
-                <h1 className="font-display-ar text-2xl font-bold text-[var(--text-main)]">
-                  اختر اللعبة
+              <div className="text-start">
+                <h1 className="font-display-ar text-2xl font-extrabold text-[var(--text-main)]">
+                  {isEn ? 'Pick Your Game' : 'اختر اللعبة'}
                 </h1>
-                <p className="text-xs text-[var(--text-muted)]">
-                  أوفلاين على جوال واحد · اختر الفئة ثم الأسماء وابدأ
+                <p className="text-xs font-medium text-[var(--text-muted)]">
+                  {isEn
+                    ? '100% offline on one phone · Pick a topic, add players & play'
+                    : 'أوفلاين على جوال واحد · اختر الفئة ثم الأسماء وابدأ اللعب'}
                 </p>
               </div>
             </div>
 
             {/* Prominent Install Banner on Website (auto-hidden when installed as PWA) */}
-            <PWAInstallButton variant="banner" />
+            <PWAInstallButton variant="banner" language={lang} />
 
-            {/* Compact Mobile-First Game Grid */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {/* Featured Card: برا السالفة */}
+            {/* Tactile 3D Party Game Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
+              {/* Featured 3D Hero Card: برا السالفة / Out of the Loop */}
               <button
                 type="button"
                 onClick={() => openGame('bara-alsalfa')}
-                className="col-span-2 md:col-span-1 text-right rounded-3xl bg-[var(--accent)] p-5 text-[var(--accent-fg)] shadow-sm hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer flex flex-col justify-between min-h-[168px]"
+                className="btn-arcade col-span-2 md:col-span-1 text-start rounded-3xl bg-[var(--accent)] p-5 text-[var(--accent-fg)] cursor-pointer flex flex-col justify-between min-h-[196px] relative overflow-hidden"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-black/15 flex items-center justify-center shrink-0">
-                    <EyeOff className="w-6 h-6" />
+                  <div className="rounded-2xl bg-black/15 p-1.5 backdrop-blur-xs">
+                    <BaraAlSalfa3DArt className="w-14 h-14" />
                   </div>
-                  <span className="text-xs font-semibold opacity-85">3+ لاعبين</span>
+                  <span className="rounded-xl bg-black/20 px-2.5 py-1 text-[11px] font-extrabold">
+                    {isEn ? '3+ Players' : '3+ لاعبين'}
+                  </span>
                 </div>
 
-                <div className="space-y-1 mt-4">
-                  <h2 className="font-display-ar text-xl font-bold">برا السالفة</h2>
+                <div className="space-y-1 mt-3">
+                  <h2 className="font-display-ar text-xl font-extrabold">
+                    {isEn ? 'Out of the Loop' : 'برا السالفة'}
+                  </h2>
                   <p className="text-xs opacity-90 leading-relaxed">
-                    واحد منكم ما يعرف الموضوع! اسألوا بعض وصوتوا لكشفه.
+                    {isEn
+                      ? 'One player has no clue! Ask smart questions and expose them.'
+                      : 'واحد منكم ما يعرف الموضوع! اسألوا بعض وصوتوا لكشفه.'}
                   </p>
                 </div>
 
-                <div className="pt-3 mt-3 border-t border-current/15 flex items-center justify-between text-xs font-bold">
-                  <span>{BARA_ALSALFA_CATEGORIES.length} تصنيفات</span>
-                  <span>ابدأ ←</span>
+                <div className="pt-3 mt-3 border-t border-current/20 flex items-center justify-between text-xs font-extrabold">
+                  <span>
+                    {isEn
+                      ? `${BARA_ALSALFA_CATEGORIES.length} categories`
+                      : `${BARA_ALSALFA_CATEGORIES.length} تصنيفات`}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-xl bg-black/20 px-2.5 py-1">
+                    <Play className="w-3 h-3 fill-current" />
+                    <span>{isEn ? 'Play' : 'العب'}</span>
+                  </span>
                 </div>
               </button>
 
-              {/* كلمة السر */}
+              {/* كلمة السر / Secret Word */}
               <button
                 type="button"
                 onClick={() => openGame('secret-word')}
-                className="text-right rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 shadow-sm hover:border-[var(--accent)] active:scale-[0.99] transition-all cursor-pointer flex flex-col justify-between min-h-[168px]"
+                className="game-surface btn-arcade-soft text-start rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between min-h-[196px]"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="w-10 h-10 rounded-2xl bg-[var(--secondary-soft)] flex items-center justify-center shrink-0">
-                    <KeyRound className="w-5 h-5 text-[var(--secondary)]" />
+                  <div className="rounded-2xl bg-[var(--secondary-soft)] p-1">
+                    <SecretWord3DArt className="w-12 h-12" />
                   </div>
-                  <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
-                    {settings.secretWordSeconds} ث
+                  <span className="rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-card)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--text-muted)] tabular-nums">
+                    {settings.secretWordSeconds} {isEn ? 's' : 'ث'}
                   </span>
                 </div>
 
                 <div className="space-y-1 mt-3">
-                  <h2 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
-                    كلمة السر
+                  <h2 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
+                    {isEn ? 'Secret Word' : 'كلمة السر'}
                   </h2>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                    اشرح الكلمة بدون نطق الكلمات الممنوعة.
+                    {isEn
+                      ? 'Describe the secret word without saying 7 forbidden clues.'
+                      : 'اشرح الكلمة بدون نطق 7 كلمات ممنوعة.'}
                   </p>
                 </div>
 
-                <div className="pt-2.5 mt-2 border-t border-[var(--border-card)] flex items-center justify-between text-xs font-bold text-[var(--accent)]">
-                  <span>2+ لاعبين</span>
-                  <span>ابدأ ←</span>
+                <div className="pt-2.5 mt-2 border-t border-[var(--border-card)] flex items-center justify-between text-xs font-extrabold text-[var(--accent)]">
+                  <span>{isEn ? '2+ Players' : '2+ لاعبين'}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Play className="w-3 h-3 fill-current" />
+                    <span>{isEn ? 'Play' : 'العب'}</span>
+                  </span>
                 </div>
               </button>
 
-              {/* بدون كلام */}
+              {/* بدون كلام / Charades */}
               <button
                 type="button"
                 onClick={() => openGame('charades')}
-                className="text-right rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 shadow-sm hover:border-[var(--accent)] active:scale-[0.99] transition-all cursor-pointer flex flex-col justify-between min-h-[168px]"
+                className="game-surface btn-arcade-soft text-start rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between min-h-[196px]"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
-                    <Theater className="w-5 h-5 text-[var(--accent)]" />
+                  <div className="rounded-2xl bg-[var(--accent-soft)] p-1">
+                    <Charades3DArt className="w-12 h-12" />
                   </div>
-                  <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
-                    {settings.charadesSeconds} ث
+                  <span className="rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-card)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--text-muted)] tabular-nums">
+                    {settings.charadesSeconds} {isEn ? 's' : 'ث'}
                   </span>
                 </div>
 
                 <div className="space-y-1 mt-3">
-                  <h2 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
-                    بدون كلام
+                  <h2 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
+                    {isEn ? 'Charades' : 'بدون كلام'}
                   </h2>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                    مثّل الاسم بالإشارة والحركة بدون صوت.
+                    {isEn
+                      ? 'Act out the card silently with pure movement.'
+                      : 'مثّل الاسم بالإشارة والحركة بدون صوت.'}
                   </p>
                 </div>
 
-                <div className="pt-2.5 mt-2 border-t border-[var(--border-card)] flex items-center justify-between text-xs font-bold text-[var(--accent)]">
-                  <span>2+ لاعبين</span>
-                  <span>ابدأ ←</span>
+                <div className="pt-2.5 mt-2 border-t border-[var(--border-card)] flex items-center justify-between text-xs font-extrabold text-[var(--accent)]">
+                  <span>{isEn ? '2+ Players' : '2+ لاعبين'}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Play className="w-3 h-3 fill-current" />
+                    <span>{isEn ? 'Play' : 'العب'}</span>
+                  </span>
                 </div>
               </button>
             </div>
@@ -397,23 +455,27 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => switchTab('scoreboard')}
-                className="w-full rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] px-4 py-3 flex items-center justify-between gap-3 hover:border-[var(--accent)] cursor-pointer shadow-sm"
+                className="game-surface btn-arcade-soft w-full rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] px-4 py-3 flex items-center justify-between gap-3 hover:border-[var(--accent)] cursor-pointer"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-[var(--secondary-soft)] flex items-center justify-center shrink-0">
-                    <Trophy className="w-4 h-4 text-[var(--secondary)]" />
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--secondary-soft)] flex items-center justify-center shrink-0">
+                    <Trophy3DArt className="w-8 h-8" />
                   </div>
-                  <div className="text-right min-w-0">
-                    <p className="text-[11px] text-[var(--text-muted)]">المتصدر الحالي</p>
-                    <p className="text-sm font-bold text-[var(--text-main)] truncate">
+                  <div className="text-start min-w-0">
+                    <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                      {isEn ? 'Current Leader' : 'المتصدر الحالي'}
+                    </p>
+                    <p className="text-sm font-extrabold text-[var(--text-main)] truncate">
                       {topPlayer.name} ·{' '}
                       <span className="text-[var(--accent)] tabular-nums">
-                        {topPlayer.score} نقطة
+                        {isEn ? `${topPlayer.score} pts` : `${topPlayer.score} نقطة`}
                       </span>
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-bold text-[var(--accent)] shrink-0">الترتيب ←</span>
+                <span className="text-xs font-extrabold text-[var(--accent)] shrink-0">
+                  {isEn ? 'Rankings →' : 'الترتيب ←'}
+                </span>
               </button>
             )}
           </div>
@@ -423,6 +485,7 @@ export default function App() {
           <ScoreboardView
             players={players}
             soundEnabled={settings.soundEnabled}
+            language={lang}
             onUpdateScore={handleAwardPoint}
             onResetScores={handleResetScores}
             onGoToGames={() => switchTab('home')}
@@ -438,14 +501,14 @@ export default function App() {
         )}
 
         <footer
-          className="mt-8 pb-1 text-center text-[11px] font-medium text-[var(--text-muted)] opacity-70 tracking-wide tabular-nums"
+          className="mt-8 pb-1 text-center text-[11px] font-semibold text-[var(--text-muted)] opacity-70 tracking-wide tabular-nums"
           dir="ltr"
         >
           {APP_VERSION}
         </footer>
       </main>
 
-      <OfflineIndicator />
+      <OfflineIndicator language={lang} />
 
       {/* Snapchat Ideas Modal */}
       {showSnapModal && (
@@ -454,7 +517,7 @@ export default function App() {
           onClick={() => setShowSnapModal(false)}
         >
           <div
-            className="w-full max-w-sm rounded-3xl bg-[var(--bg-card)] p-6 shadow-2xl border border-[var(--border-card)] text-center space-y-4"
+            className="w-full max-w-sm rounded-3xl bg-[var(--bg-card)] p-6 shadow-2xl border-2 border-[var(--border-card)] text-center space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -471,7 +534,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowSnapModal(false)}
-                aria-label="إغلاق"
+                aria-label={isEn ? 'Close' : 'إغلاق'}
                 className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -479,14 +542,20 @@ export default function App() {
             </div>
 
             <div className="space-y-1.5">
-              <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
-                عندك أفكار ألعاب مناسبة لـ «جلسة»؟
+              <h3 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
+                {isEn
+                  ? 'Got fun game ideas for Jalsa?'
+                  : 'عندك أفكار ألعاب مناسبة لـ «جلسة»؟'}
               </h3>
-              <p className="text-sm font-semibold text-[var(--accent)]">تواصل معي</p>
+              <p className="text-sm font-bold text-[var(--accent)]">
+                {isEn ? 'Message me!' : 'تواصل معي'}
+              </p>
             </div>
 
             <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] px-4 py-3">
-              <p className="text-[11px] text-[var(--text-muted)]">حساب سناب شات</p>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                {isEn ? 'Snapchat' : 'حساب سناب شات'}
+              </p>
               <p className="text-lg font-extrabold text-[var(--text-main)] tracking-wide" dir="ltr">
                 @t67i9l
               </p>
@@ -496,17 +565,17 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCopySnap}
-                className="min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-bold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
+                className="btn-arcade-soft min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
               >
                 {copiedSnap ? (
                   <>
                     <Check className="w-4 h-4 text-emerald-500" />
-                    <span>تم النسخ</span>
+                    <span>{isEn ? 'Copied' : 'تم النسخ'}</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-4 h-4 text-[var(--accent)]" />
-                    <span>نسخ الحساب</span>
+                    <span>{isEn ? 'Copy Handle' : 'نسخ الحساب'}</span>
                   </>
                 )}
               </button>
@@ -515,10 +584,10 @@ export default function App() {
                 href="https://www.snapchat.com/add/t67i9l"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl bg-[#FFFC00] border border-black/10 text-xs font-extrabold text-[#11131A] hover:bg-[#F3F000]"
+                className="btn-arcade min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl bg-[#FFFC00] border border-black/10 text-xs font-extrabold text-[#11131A] hover:bg-[#F3F000]"
               >
                 <ExternalLink className="w-4 h-4" />
-                <span>فتح سناب شات</span>
+                <span>{isEn ? 'Open Snapchat' : 'فتح سناب شات'}</span>
               </a>
             </div>
           </div>
@@ -527,7 +596,7 @@ export default function App() {
 
       {/* Mobile Fixed Bottom Navigation Bar */}
       <nav
-        aria-label="التنقل الرئيسي"
+        aria-label={isEn ? 'Main Navigation' : 'التنقل الرئيسي'}
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md border-t border-[var(--border-card)] pb-safe"
         style={{ backgroundColor: 'var(--bg-header)' }}
       >
@@ -540,7 +609,7 @@ export default function App() {
             }`}
           >
             <Gamepad2 className="w-5 h-5" />
-            <span className="text-[11px] font-bold">الألعاب</span>
+            <span className="text-[11px] font-bold">{isEn ? 'Games' : 'الألعاب'}</span>
           </button>
 
           <button
@@ -551,7 +620,7 @@ export default function App() {
             }`}
           >
             <Trophy className="w-5 h-5" />
-            <span className="text-[11px] font-bold">النقاط</span>
+            <span className="text-[11px] font-bold">{isEn ? 'Scores' : 'النقاط'}</span>
           </button>
 
           <button
@@ -562,7 +631,7 @@ export default function App() {
             }`}
           >
             <Settings className="w-5 h-5" />
-            <span className="text-[11px] font-bold">الإعدادات</span>
+            <span className="text-[11px] font-bold">{isEn ? 'Settings' : 'الإعدادات'}</span>
           </button>
         </div>
       </nav>

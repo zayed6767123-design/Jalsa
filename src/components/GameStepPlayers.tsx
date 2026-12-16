@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import { Play, Plus, X } from 'lucide-react';
 import { PLAYER_ACCENTS } from '../data/gameData';
-import { Player } from '../types/game';
+import { AppLanguage, Player } from '../types/game';
 import { soundFX } from '../utils/sound';
+import { CategoryIconBadge } from './CategoryArtwork';
 
 interface GameStepPlayersProps {
   players: Player[];
   minPlayers: number;
   categoryLabel: string;
+  categoryId?: string;
   soundEnabled: boolean;
+  language?: AppLanguage;
   onAddPlayer: (name: string) => void;
   onRemovePlayer: (id: string) => void;
   onBackToCategories: () => void;
@@ -19,7 +22,9 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
   players,
   minPlayers,
   categoryLabel,
+  categoryId,
   soundEnabled,
+  language = 'ar',
   onAddPlayer,
   onRemovePlayer,
   onBackToCategories,
@@ -27,20 +32,21 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
 }) => {
   const [nameInput, setNameInput] = useState('');
   const [error, setError] = useState('');
+  const isEn = language === 'en';
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = nameInput.trim();
     if (!cleaned) {
-      setError('اكتب اسم اللاعب أولاً');
+      setError(isEn ? 'Enter a player name first' : 'اكتب اسم اللاعب أولاً');
       return;
     }
     if (players.length >= 12) {
-      setError('الحد الأقصى 12 لاعباً');
+      setError(isEn ? 'Maximum 12 players' : 'الحد الأقصى 12 لاعباً');
       return;
     }
     if (players.some((p) => p.name.toLowerCase() === cleaned.toLowerCase())) {
-      setError('هذا الاسم موجود بالفعل');
+      setError(isEn ? 'This name already exists' : 'هذا الاسم موجود بالفعل');
       return;
     }
     soundFX.success(soundEnabled);
@@ -50,20 +56,26 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
   };
 
   const canStart = players.length >= minPlayers;
+  const remaining = minPlayers - players.length;
 
   return (
     <div className="space-y-4">
-      <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 space-y-4 shadow-sm">
+      <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold text-[var(--accent)]">
-              الخطوة 2 · التصنيف: {categoryLabel}
-            </p>
-            <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
-              أسماء اللاعبين
-            </h3>
+          <div className="flex items-center gap-3 min-w-0">
+            {categoryId && <CategoryIconBadge categoryId={categoryId} size="md" />}
+            <div className="text-start min-w-0">
+              <p className="text-xs font-extrabold text-[var(--accent)] truncate">
+                {isEn
+                  ? `Step 2 · ${categoryLabel}`
+                  : `الخطوة 2 · ${categoryLabel}`}
+              </p>
+              <h3 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
+                {isEn ? 'Player Names' : 'أسماء اللاعبين'}
+              </h3>
+            </div>
           </div>
-          <span className="tabular-nums text-xs font-bold text-[var(--text-muted)]">
+          <span className="tabular-nums text-xs font-extrabold text-[var(--text-muted)] shrink-0">
             {players.length} / 12
           </span>
         </div>
@@ -77,30 +89,32 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
               setNameInput(e.target.value);
               if (error) setError('');
             }}
-            placeholder="اكتب اسم اللاعب..."
-            className="flex-1 min-h-[46px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3.5 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+            placeholder={isEn ? 'Enter player name...' : 'اكتب اسم اللاعب...'}
+            className="flex-1 min-h-[46px] rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3.5 text-sm font-semibold text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
           />
           <button
             type="submit"
-            className="min-h-[46px] min-w-[46px] flex items-center justify-center gap-1.5 rounded-xl bg-[var(--text-main)] px-4 text-sm font-bold text-[var(--bg-card)] hover:opacity-90 cursor-pointer shrink-0"
+            className="btn-arcade min-h-[46px] min-w-[46px] flex items-center justify-center gap-1.5 rounded-xl bg-[var(--text-main)] px-4 text-sm font-extrabold text-[var(--bg-card)] cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>إضافة</span>
+            <span>{isEn ? 'Add' : 'إضافة'}</span>
           </button>
         </form>
 
-        {error && <p className="text-xs font-semibold text-red-500">{error}</p>}
+        {error && <p className="text-xs font-bold text-red-500">{error}</p>}
 
         {players.length === 0 ? (
           <p className="text-xs text-[var(--text-muted)] text-center py-4">
-            أضف {minPlayers} لاعبين على الأقل للبدء
+            {isEn
+              ? `Add at least ${minPlayers} players to start`
+              : `أضف ${minPlayers} لاعبين على الأقل للبدء`}
           </p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {players.map((p, idx) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 py-2"
+                className="flex items-center justify-between gap-2 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 py-2"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -110,7 +124,7 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
                         p.accent || PLAYER_ACCENTS[idx % PLAYER_ACCENTS.length],
                     }}
                   >
-                    {p.name.slice(0, 1)}
+                    {p.name.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="text-xs font-bold text-[var(--text-main)] truncate">
                     {p.name}
@@ -122,7 +136,7 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
                     soundFX.tap(soundEnabled);
                     onRemovePlayer(p.id);
                   }}
-                  aria-label={`حذف ${p.name}`}
+                  aria-label={isEn ? `Remove ${p.name}` : `حذف ${p.name}`}
                   className="w-7 h-7 flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-red-500 cursor-pointer shrink-0"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -137,22 +151,26 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
         <button
           type="button"
           onClick={onBackToCategories}
-          className="min-h-[48px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] px-4 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+          className="btn-arcade-soft min-h-[50px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] px-4 text-sm font-extrabold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
         >
-          تغيير الفئة
+          {isEn ? 'Category' : 'تغيير الفئة'}
         </button>
 
         <button
           type="button"
           disabled={!canStart}
           onClick={onStartGame}
-          className="flex-1 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98] transition-all cursor-pointer"
+          className="btn-arcade flex-1 min-h-[50px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-5 text-sm font-extrabold text-[var(--accent-fg)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
         >
           <Play className="w-4 h-4" />
           <span>
             {canStart
-              ? 'ابدأ اللعب الآن'
-              : `أضف ${minPlayers - players.length} ${minPlayers - players.length === 1 ? 'لاعب' : 'لاعبين'} للبدء`}
+              ? isEn
+                ? 'Start Game Now'
+                : 'ابدأ اللعب الآن'
+              : isEn
+                ? `Add ${remaining} more ${remaining === 1 ? 'player' : 'players'}`
+                : `أضف ${remaining} ${remaining === 1 ? 'لاعب' : 'لاعبين'} للبدء`}
           </span>
         </button>
       </div>

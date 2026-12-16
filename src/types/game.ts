@@ -2,6 +2,13 @@ export type GameId = 'bara-alsalfa' | 'secret-word' | 'charades';
 
 export type TabId = 'home' | 'scoreboard' | 'settings';
 
+export type AppLanguage = 'ar' | 'en';
+
+export interface LocalizedText {
+  ar: string;
+  en: string;
+}
+
 export type ThemeId =
   | 'indigo-coral'
   | 'olive-gold'
@@ -19,6 +26,7 @@ export interface Player {
 }
 
 export interface AppSettings {
+  language: AppLanguage;
   soundEnabled: boolean;
   vibrationEnabled: boolean;
   autoSpeak?: boolean;
@@ -30,19 +38,28 @@ export interface AppSettings {
 }
 
 export interface SecretWordItem {
-  word: string;
-  category: string;
-  forbidden: string[];
+  id: string;
+  categoryId: string;
+  category: LocalizedText;
+  word: LocalizedText;
+  forbidden: {
+    ar: string[];
+    en: string[];
+  };
 }
 
+export type CharadesDifficulty = 'easy' | 'medium' | 'hard';
+
 export interface CharadesItem {
-  prompt: string;
-  category: string;
-  difficulty: 'سهل' | 'متوسط' | 'صعب';
+  id: string;
+  categoryId: string;
+  category: LocalizedText;
+  prompt: LocalizedText;
+  difficulty: CharadesDifficulty;
 }
 
 export interface BaraAlSalfaCategory {
   id: string;
-  name: string;
-  words: string[];
+  name: LocalizedText;
+  words: LocalizedText[];
 }

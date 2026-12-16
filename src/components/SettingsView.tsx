@@ -3,8 +3,10 @@ import {
   AudioLines,
   Check,
   ChevronLeft,
+  ChevronRight,
   Copy,
   ExternalLink,
+  Languages,
   MessageSquareHeart,
   Palette,
   Play,
@@ -18,12 +20,12 @@ import {
 } from 'lucide-react';
 import { APP_THEMES, getThemeById } from '../data/themes';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { AppSettings } from '../types/game';
+import { AppLanguage, AppSettings } from '../types/game';
 import { soundFX } from '../utils/sound';
 import {
-  ArabicVoiceOption,
-  getArabicVoices,
-  speakArabic,
+  getVoicesForLanguage,
+  speakText,
+  SpeechVoiceOption,
   subscribeVoicesChanged,
 } from '../utils/speech';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -43,20 +45,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onResetAllData,
 }) => {
   const isOnline = useOnlineStatus();
+  const lang: AppLanguage = settings.language || 'ar';
+  const isEn = lang === 'en';
+
   const [copiedSnap, setCopiedSnap] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
-  const [arabicVoices, setArabicVoices] = useState<ArabicVoiceOption[]>(() => getArabicVoices());
+  const [voices, setVoices] = useState<SpeechVoiceOption[]>(() => getVoicesForLanguage(lang));
 
   useEffect(() => {
-    setArabicVoices(getArabicVoices());
+    setVoices(getVoicesForLanguage(lang));
     return subscribeVoicesChanged(() => {
-      setArabicVoices(getArabicVoices());
+      setVoices(getVoicesForLanguage(lang));
     });
-  }, []);
+  }, [lang]);
 
   const activeTheme = getThemeById(settings.themeId);
   const currentRate = settings.voiceRate ?? 0.97;
+
+  const knobTranslate = (enabled: boolean) => {
+    if (!enabled) return 'translate-x-0';
+    return isEn ? 'translate-x-5.5' : '-translate-x-5.5';
+  };
 
   const handleCopySnap = async () => {
     soundFX.success(settings.soundEnabled);
@@ -76,30 +86,83 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="font-display-ar text-xl font-bold text-[var(--text-main)]">الإعدادات</h2>
+      <div className="text-start">
+        <h2 className="font-display-ar text-xl font-bold text-[var(--text-main)]">
+          {isEn ? 'Settings' : 'الإعدادات'}
+        </h2>
         <p className="text-xs text-[var(--text-muted)]">
-          التصميم الخاص، الصوت، المؤقتات، والتواصل معنا
+          {isEn
+            ? 'Language, custom theme, voice, timers & contact'
+            : 'اللغة، التصميم الخاص، الصوت، المؤقتات، والتواصل معنا'}
         </p>
       </div>
 
-      {/* اصنع تصميمك الخاص */}
+      {/* Language Selector */}
+      <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
+        <div className="flex items-center gap-2.5">
+          <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+            <Languages className="w-5 h-5 text-[var(--accent)]" />
+          </div>
+          <div className="text-start">
+            <h3 className="text-sm font-bold text-[var(--text-main)]">
+              {isEn ? 'App Language' : 'لغة التطبيق'}
+            </h3>
+            <p className="text-xs text-[var(--text-muted)]">
+              {isEn ? 'Full interface, words & voice support' : 'واجهة وكلمات ونطق صوتي كامل'}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {(
+            [
+              { id: 'ar', label: 'العربية' },
+              { id: 'en', label: 'English' },
+            ] as const
+          ).map((opt) => {
+            const active = lang === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  soundFX.tap(settings.soundEnabled);
+                  onUpdateSettings({ language: opt.id, voiceURI: 'auto' });
+                }}
+                className={`min-h-[44px] rounded-2xl text-sm font-bold transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
+                    : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-card)] hover:text-[var(--text-main)]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* اصنع تصميمك الخاص / Custom Theme */}
       <button
         type="button"
         onClick={() => {
           soundFX.tap(settings.soundEnabled);
           setShowThemePicker(true);
         }}
-        className="w-full text-right rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 flex items-center justify-between gap-3 shadow-sm hover:border-[var(--accent)] transition-colors cursor-pointer"
+        className="w-full text-start rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 flex items-center justify-between gap-3 shadow-sm hover:border-[var(--accent)] transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
             <Palette className="w-5 h-5 text-[var(--accent)]" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-bold text-[var(--text-main)]">اصنع تصميمك الخاص</h3>
+            <h3 className="text-sm font-bold text-[var(--text-main)]">
+              {isEn ? 'Customize Your Theme' : 'اصنع تصميمك الخاص'}
+            </h3>
             <p className="text-xs text-[var(--text-muted)] truncate">
-              التصميم الحالي: {activeTheme.name}
+              {isEn
+                ? `Current theme: ${activeTheme.name.en}`
+                : `التصميم الحالي: ${activeTheme.name.ar}`}
             </p>
           </div>
         </div>
@@ -115,14 +178,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               style={{ backgroundColor: activeTheme.swatchSecondary }}
             />
           </div>
-          <ChevronLeft className="w-4 h-4 text-[var(--text-muted)]" />
+          {isEn ? (
+            <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
+          ) : (
+            <ChevronLeft className="w-4 h-4 text-[var(--text-muted)]" />
+          )}
         </div>
       </button>
 
-      {/* Sound & Vibration */}
+      {/* Sound, Vibration & Auto-Speak */}
       <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] divide-y divide-[var(--border-card)] overflow-hidden shadow-sm">
         <div className="p-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 text-start">
             <div className="w-10 h-10 rounded-xl bg-[var(--bg-subtle)] flex items-center justify-center shrink-0">
               {settings.soundEnabled ? (
                 <Volume2 className="w-5 h-5 text-[var(--accent)]" />
@@ -131,8 +198,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[var(--text-main)]">المؤثرات الصوتية</h3>
-              <p className="text-xs text-[var(--text-muted)]">أصوات العداد والتصويت والنتائج</p>
+              <h3 className="text-sm font-bold text-[var(--text-main)]">
+                {isEn ? 'Sound Effects' : 'المؤثرات الصوتية'}
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                {isEn ? 'Timer, voting & results sounds' : 'أصوات العداد والتصويت والنتائج'}
+              </p>
             </div>
           </div>
 
@@ -145,26 +216,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onUpdateSettings({ soundEnabled: next });
               if (next) soundFX.tap(true);
             }}
-            className={`min-h-[34px] w-13 rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
+            className={`min-h-[34px] w-13 rounded-full p-1 transition-colors cursor-pointer shrink-0 flex items-center ${
               settings.soundEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--border-card)]'
             }`}
           >
             <span
-              className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                settings.soundEnabled ? '-translate-x-5.5' : 'translate-x-0'
-              }`}
+              className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${knobTranslate(
+                settings.soundEnabled
+              )}`}
             />
           </button>
         </div>
 
         <div className="p-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 text-start">
             <div className="w-10 h-10 rounded-xl bg-[var(--bg-subtle)] flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5 text-[var(--accent)]" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[var(--text-main)]">الاهتزاز التفاعلي</h3>
-              <p className="text-xs text-[var(--text-muted)]">تنبيه خفيف عند الثواني الأخيرة</p>
+              <h3 className="text-sm font-bold text-[var(--text-main)]">
+                {isEn ? 'Haptic Vibration' : 'الاهتزاز التفاعلي'}
+              </h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                {isEn ? 'Gentle buzz in final seconds' : 'تنبيه خفيف عند الثواني الأخيرة'}
+              </p>
             </div>
           </div>
 
@@ -176,27 +251,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               soundFX.tap(settings.soundEnabled);
               onUpdateSettings({ vibrationEnabled: !settings.vibrationEnabled });
             }}
-            className={`min-h-[34px] w-13 rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
+            className={`min-h-[34px] w-13 rounded-full p-1 transition-colors cursor-pointer shrink-0 flex items-center ${
               settings.vibrationEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--border-card)]'
             }`}
           >
             <span
-              className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                settings.vibrationEnabled ? '-translate-x-5.5' : 'translate-x-0'
-              }`}
+              className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${knobTranslate(
+                settings.vibrationEnabled
+              )}`}
             />
           </button>
         </div>
 
         <div className="p-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 text-start">
             <div className="w-10 h-10 rounded-xl bg-[var(--bg-subtle)] flex items-center justify-center shrink-0">
               <AudioLines className="w-5 h-5 text-[var(--accent)]" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[var(--text-main)]">نطق تلقائي للأطفال</h3>
+              <h3 className="text-sm font-bold text-[var(--text-main)]">
+                {isEn ? 'Auto-Speak for Kids' : 'نطق تلقائي للأطفال'}
+              </h3>
               <p className="text-xs text-[var(--text-muted)]">
-                ينطق الكلمة تلقائياً عند الكشف (أو اضغط زر اسمع دائماً)
+                {isEn
+                  ? 'Reads words aloud automatically (or tap Listen anytime)'
+                  : 'ينطق الكلمة تلقائياً عند الكشف (أو اضغط زر اسمع دائماً)'}
               </p>
             </div>
           </div>
@@ -209,51 +288,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               soundFX.tap(settings.soundEnabled);
               onUpdateSettings({ autoSpeak: !settings.autoSpeak });
             }}
-            className={`min-h-[34px] w-13 rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
+            className={`min-h-[34px] w-13 rounded-full p-1 transition-colors cursor-pointer shrink-0 flex items-center ${
               settings.autoSpeak ? 'bg-[var(--accent)]' : 'bg-[var(--border-card)]'
             }`}
           >
             <span
-              className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                settings.autoSpeak ? '-translate-x-5.5' : 'translate-x-0'
-              }`}
+              className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${knobTranslate(
+                Boolean(settings.autoSpeak)
+              )}`}
             />
           </button>
         </div>
       </section>
 
-      {/* Voice Quality & Speed for Kids / Non-readers */}
+      {/* Voice Quality & Speed */}
       <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3.5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <AudioLines className="w-4 h-4 text-[var(--accent)]" />
-            <h3 className="text-sm font-bold text-[var(--text-main)]">جودة وسرعة الصوت العربي</h3>
+            <h3 className="text-sm font-bold text-[var(--text-main)]">
+              {isEn ? 'Voice Quality & Speed' : 'جودة وسرعة الصوت'}
+            </h3>
           </div>
 
           <button
             type="button"
             onClick={() => {
-              speakArabic('أهلاً بكم في جلسة! استعدوا للعب.', undefined, {
-                voiceURI: settings.voiceURI,
-                rate: currentRate,
-              });
+              speakText(
+                isEn
+                  ? 'Welcome to Jalsa! Get ready to play together.'
+                  : 'أهلاً بكم في جلسة! استعدوا للعب.',
+                undefined,
+                {
+                  language: lang,
+                  voiceURI: settings.voiceURI,
+                  rate: currentRate,
+                }
+              );
             }}
             className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 text-xs font-bold text-[var(--accent)] hover:opacity-90 cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" />
-            <span>تجربة الصوت</span>
+            <span>{isEn ? 'Test Voice' : 'تجربة الصوت'}</span>
           </button>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 text-start">
           <label
-            htmlFor="arabic-voice-select"
+            htmlFor="app-voice-select"
             className="block text-xs font-semibold text-[var(--text-muted)]"
           >
-            الصوت المختار
+            {isEn ? 'Selected Voice' : 'الصوت المختار'}
           </label>
           <select
-            id="arabic-voice-select"
+            id="app-voice-select"
             value={settings.voiceURI || 'auto'}
             onChange={(e) => {
               soundFX.tap(settings.soundEnabled);
@@ -261,27 +349,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             }}
             className="w-full min-h-[44px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-xs font-bold text-[var(--text-main)] focus:outline-none focus:border-[var(--accent)]"
           >
-            <option value="auto">تلقائي (يختار أفضل صوت متاح تلقائياً)</option>
-            {arabicVoices.map((opt) => (
+            <option value="auto">
+              {isEn
+                ? 'Auto (Best available voice automatically)'
+                : 'تلقائي (يختار أفضل صوت متاح تلقائياً)'}
+            </option>
+            {voices.map((opt) => (
               <option key={opt.voice.voiceURI} value={opt.voice.voiceURI}>
                 {opt.label}
               </option>
             ))}
           </select>
-          {arabicVoices.length === 0 && (
+          {voices.length === 0 && (
             <p className="text-[11px] text-[var(--text-muted)]">
-              يعتمد على الصوت العربي المدمج في نظام جوالك.
+              {isEn
+                ? 'Uses your device built-in speech engine.'
+                : 'يعتمد على الصوت المدمج في نظام جوالك.'}
             </p>
           )}
         </div>
 
-        <div className="space-y-1.5">
-          <span className="text-xs font-semibold text-[var(--text-muted)]">سرعة النطق</span>
+        <div className="space-y-1.5 text-start">
+          <span className="text-xs font-semibold text-[var(--text-muted)]">
+            {isEn ? 'Speech Speed' : 'سرعة النطق'}
+          </span>
           <div className="grid grid-cols-3 gap-2">
             {[
-              { label: 'بطيء (للأطفال)', rate: 0.84 },
-              { label: 'طبيعي', rate: 0.97 },
-              { label: 'سريع', rate: 1.08 },
+              { label: isEn ? 'Slow (Kids)' : 'بطيء (للأطفال)', rate: 0.84 },
+              { label: isEn ? 'Normal' : 'طبيعي', rate: 0.97 },
+              { label: isEn ? 'Fast' : 'سريع', rate: 1.08 },
             ].map((item) => {
               const selected = Math.abs(currentRate - item.rate) < 0.04;
               return (
@@ -310,12 +406,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-4 shadow-sm">
         <div className="flex items-center gap-2">
           <Timer className="w-4 h-4 text-[var(--accent)]" />
-          <h3 className="text-sm font-bold text-[var(--text-main)]">مدة المؤقت</h3>
+          <h3 className="text-sm font-bold text-[var(--text-main)]">
+            {isEn ? 'Round Timers' : 'مدة المؤقت'}
+          </h3>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-3 text-start">
           <div className="space-y-1.5">
-            <span className="text-xs font-semibold text-[var(--text-muted)]">كلمة السر</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)]">
+              {isEn ? 'Secret Word' : 'كلمة السر'}
+            </span>
             <div className="grid grid-cols-4 gap-2">
               {[30, 45, 60, 90].map((sec) => (
                 <button
@@ -331,14 +431,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-card)]'
                   }`}
                 >
-                  {sec} ث
+                  {sec} {isEn ? 's' : 'ث'}
                 </button>
               ))}
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-xs font-semibold text-[var(--text-muted)]">بدون كلام</span>
+            <span className="text-xs font-semibold text-[var(--text-muted)]">
+              {isEn ? 'Charades' : 'بدون كلام'}
+            </span>
             <div className="grid grid-cols-4 gap-2">
               {[45, 60, 90, 120].map((sec) => (
                 <button
@@ -354,7 +456,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-card)]'
                   }`}
                 >
-                  {sec} ث
+                  {sec} {isEn ? 's' : 'ث'}
                 </button>
               ))}
             </div>
@@ -364,21 +466,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Contact & Suggestions with Snapchat t67i9l */}
       <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 text-start">
           <div className="w-10 h-10 rounded-xl bg-[#FFFC00] border border-black/10 flex items-center justify-center shrink-0">
             <MessageSquareHeart className="w-5 h-5 text-[#11131A]" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-[var(--text-main)]">التواصل والاقتراحات</h3>
+            <h3 className="text-sm font-bold text-[var(--text-main)]">
+              {isEn ? 'Contact & Ideas' : 'التواصل والاقتراحات'}
+            </h3>
             <p className="text-xs text-[var(--text-muted)]">
-              عندك أفكار ألعاب مناسبة لـ «جلسة»؟ تواصل معي
+              {isEn
+                ? 'Got game ideas for Jalsa? Reach out!'
+                : 'عندك أفكار ألعاب مناسبة لـ «جلسة»؟ تواصل معي'}
             </p>
           </div>
         </div>
 
         <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <p className="text-[11px] text-[var(--text-muted)]">حساب سناب شات</p>
+          <div className="text-start">
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {isEn ? 'Snapchat' : 'حساب سناب شات'}
+            </p>
             <p className="text-base font-extrabold text-[var(--text-main)] tracking-wide" dir="ltr">
               @{SNAPCHAT_HANDLE}
             </p>
@@ -393,12 +501,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {copiedSnap ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>تم النسخ</span>
+                  <span>{isEn ? 'Copied' : 'تم النسخ'}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>نسخ</span>
+                  <span>{isEn ? 'Copy' : 'نسخ'}</span>
                 </>
               )}
             </button>
@@ -410,7 +518,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="min-h-[42px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-[#FFFC00] border border-black/10 px-4 text-xs font-extrabold text-[#11131A] hover:bg-[#F5F200] whitespace-nowrap"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>فتح سناب شات</span>
+              <span>{isEn ? 'Open Snapchat' : 'فتح سناب شات'}</span>
             </a>
           </div>
         </div>
@@ -421,20 +529,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <WifiOff className="w-4 h-4 text-[var(--accent)]" />
-            <h3 className="text-sm font-bold text-[var(--text-main)]">التشغيل أوفلاين والتثبيت</h3>
+            <h3 className="text-sm font-bold text-[var(--text-main)]">
+              {isEn ? 'Offline Mode & Install' : 'التشغيل أوفلاين والتثبيت'}
+            </h3>
           </div>
           <span className="text-xs font-bold text-emerald-500">
-            {isOnline ? 'جاهز للأوفلاين' : 'أوفلاين نشط'}
+            {isOnline
+              ? isEn
+                ? 'Offline Ready'
+                : 'جاهز للأوفلاين'
+              : isEn
+                ? 'Offline Active'
+                : 'أوفلاين نشط'}
           </span>
         </div>
-        <PWAInstallButton variant="full" />
+        <PWAInstallButton variant="full" language={lang} />
       </section>
 
       {/* Clear data */}
       <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 flex items-center justify-between gap-3 shadow-sm">
-        <div>
-          <h3 className="text-sm font-bold text-[var(--text-main)]">مسح البيانات المحفوظة</h3>
-          <p className="text-xs text-[var(--text-muted)]">حذف أسماء اللاعبين والنقاط</p>
+        <div className="text-start">
+          <h3 className="text-sm font-bold text-[var(--text-main)]">
+            {isEn ? 'Clear Saved Data' : 'مسح البيانات المحفوظة'}
+          </h3>
+          <p className="text-xs text-[var(--text-muted)]">
+            {isEn ? 'Delete player names and scores' : 'حذف أسماء اللاعبين والنقاط'}
+          </p>
         </div>
         <button
           type="button"
@@ -455,11 +575,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }`}
         >
           <Trash2 className="w-3.5 h-3.5" />
-          <span>{confirmClear ? 'تأكيد المسح' : 'مسح'}</span>
+          <span>{confirmClear ? (isEn ? 'Confirm' : 'تأكيد المسح') : isEn ? 'Clear' : 'مسح'}</span>
         </button>
       </section>
 
-      {/* Theme Picker Modal ("اصنع تصميمك الخاص") */}
+      {/* Theme Picker Modal */}
       {showThemePicker && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-4"
@@ -470,18 +590,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3">
-              <div>
+              <div className="text-start">
                 <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
-                  اصنع تصميمك الخاص
+                  {isEn ? 'Customize Your Theme' : 'اصنع تصميمك الخاص'}
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
-                  اختر دمج اللونين المفضل لديك لتغيير شكل التطبيق
+                  {isEn
+                    ? 'Pick your favorite dual-color style'
+                    : 'اختر دمج اللونين المفضل لديك لتغيير شكل التطبيق'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowThemePicker(false)}
-                aria-label="إغلاق"
+                aria-label={isEn ? 'Close' : 'إغلاق'}
                 className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -520,7 +642,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         />
                       </div>
                       <span className="text-sm font-bold text-[var(--text-main)] truncate">
-                        {theme.name}
+                        {isEn ? theme.name.en : theme.name.ar}
                       </span>
                     </div>
 
@@ -539,7 +661,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={() => setShowThemePicker(false)}
               className="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 cursor-pointer"
             >
-              اعتماد التصميم
+              {isEn ? 'Apply Theme' : 'اعتماد التصميم'}
             </button>
           </div>
         </div>
