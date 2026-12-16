@@ -21,6 +21,9 @@ export interface Player {
 export interface AppSettings {
   soundEnabled: boolean;
   vibrationEnabled: boolean;
+  autoSpeak?: boolean;
+  voiceURI?: string;
+  voiceRate?: number;
   secretWordSeconds: number;
   charadesSeconds: number;
   themeId: ThemeId;

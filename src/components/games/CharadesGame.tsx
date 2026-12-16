@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CheckCircle2, RefreshCw, VolumeX } from 'lucide-react';
 import { CHARADES_ITEMS } from '../../data/gameData';
 import { AppSettings, CharadesItem, Player } from '../../types/game';
 import { soundFX, triggerHaptic } from '../../utils/sound';
+import { speakArabic, stopSpeech } from '../../utils/speech';
 import { CircularTimer } from '../CircularTimer';
 import { GameResultsPodium } from '../GameResultsPodium';
 import { GameStepPlayers } from '../GameStepPlayers';
 import { PassPhoneShield } from '../PassPhoneShield';
+import { SpeakButton } from '../SpeakButton';
 
 interface CharadesGameProps {
   players: Player[];
@@ -75,6 +77,15 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
   const potentialPoints = timeExpired
     ? Math.max(5, Math.round(basePts / 2))
     : basePts + (isFast ? 5 : 0);
+
+  useEffect(() => {
+    if (stage === 'PLAYING' && settings.autoSpeak) {
+      speakArabic(currentItem.prompt);
+    }
+    return () => {
+      stopSpeech();
+    };
+  }, [stage, currentItem.prompt, settings.autoSpeak]);
 
   const startSession = () => {
     soundFX.tap(settings.soundEnabled);
@@ -240,7 +251,7 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
             </span>
           </div>
 
-          <div className="w-full rounded-2xl bg-[var(--secondary-soft)] border border-[var(--secondary)]/25 py-5 px-4 space-y-2">
+          <div className="w-full rounded-2xl bg-[var(--secondary-soft)] border border-[var(--secondary)]/25 py-5 px-4 space-y-3">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--secondary)]">
               <VolumeX className="w-3.5 h-3.5" />
               <span>
@@ -250,6 +261,9 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
             <h3 className="font-display-ar text-3xl font-bold text-[var(--text-main)] leading-snug">
               {currentItem.prompt}
             </h3>
+            <div>
+              <SpeakButton text={currentItem.prompt} label="اسمع البطاقة" />
+            </div>
           </div>
 
           <CircularTimer
@@ -310,24 +324,27 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
 
       {stage === 'PICK_GUESSER' && (
         <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 text-center space-y-4 shadow-sm">
-          <div>
+          <div className="space-y-1.5">
             <p className="text-xs font-semibold text-[var(--accent)] tabular-nums">
               +{potentialPoints} نقطة لكل من الممثل واللي عرفها
             </p>
             <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)] mt-1">
               من اللي عرف التمثيل أولاً؟
             </h3>
+            <SpeakButton text="من اللي عرف التمثيل أولاً؟" label="اسمع" />
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {otherPlayers.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => handleSelectGuesser(p.id)}
-                className="min-h-[48px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm font-bold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer truncate"
-              >
-                {p.name}
-              </button>
+              <div key={p.id} className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSelectGuesser(p.id)}
+                  className="flex-1 min-h-[48px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm font-bold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer truncate"
+                >
+                  {p.name}
+                </button>
+                <SpeakButton variant="icon" text={p.name} />
+              </div>
             ))}
           </div>
           <button

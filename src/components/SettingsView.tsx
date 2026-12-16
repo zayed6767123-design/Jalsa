@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AudioLines,
   Check,
   ChevronLeft,
   Copy,
   ExternalLink,
   MessageSquareHeart,
   Palette,
+  Play,
   Smartphone,
   Timer,
   Trash2,
@@ -18,6 +20,12 @@ import { APP_THEMES, getThemeById } from '../data/themes';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { AppSettings } from '../types/game';
 import { soundFX } from '../utils/sound';
+import {
+  ArabicVoiceOption,
+  getArabicVoices,
+  speakArabic,
+  subscribeVoicesChanged,
+} from '../utils/speech';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsViewProps {
@@ -38,8 +46,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [copiedSnap, setCopiedSnap] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
+  const [arabicVoices, setArabicVoices] = useState<ArabicVoiceOption[]>(() => getArabicVoices());
+
+  useEffect(() => {
+    setArabicVoices(getArabicVoices());
+    return subscribeVoicesChanged(() => {
+      setArabicVoices(getArabicVoices());
+    });
+  }, []);
 
   const activeTheme = getThemeById(settings.themeId);
+  const currentRate = settings.voiceRate ?? 0.97;
 
   const handleCopySnap = async () => {
     soundFX.success(settings.soundEnabled);
@@ -169,6 +186,123 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               }`}
             />
           </button>
+        </div>
+
+        <div className="p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[var(--bg-subtle)] flex items-center justify-center shrink-0">
+              <AudioLines className="w-5 h-5 text-[var(--accent)]" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[var(--text-main)]">نطق تلقائي للأطفال</h3>
+              <p className="text-xs text-[var(--text-muted)]">
+                ينطق الكلمة تلقائياً عند الكشف (أو اضغط زر اسمع دائماً)
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(settings.autoSpeak)}
+            onClick={() => {
+              soundFX.tap(settings.soundEnabled);
+              onUpdateSettings({ autoSpeak: !settings.autoSpeak });
+            }}
+            className={`min-h-[34px] w-13 rounded-full p-1 transition-colors cursor-pointer shrink-0 ${
+              settings.autoSpeak ? 'bg-[var(--accent)]' : 'bg-[var(--border-card)]'
+            }`}
+          >
+            <span
+              className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                settings.autoSpeak ? '-translate-x-5.5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+      </section>
+
+      {/* Voice Quality & Speed for Kids / Non-readers */}
+      <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3.5 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AudioLines className="w-4 h-4 text-[var(--accent)]" />
+            <h3 className="text-sm font-bold text-[var(--text-main)]">جودة وسرعة الصوت العربي</h3>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              speakArabic('أهلاً بكم في جلسة! استعدوا للعب.', undefined, {
+                voiceURI: settings.voiceURI,
+                rate: currentRate,
+              });
+            }}
+            className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 text-xs font-bold text-[var(--accent)] hover:opacity-90 cursor-pointer"
+          >
+            <Play className="w-3.5 h-3.5" />
+            <span>تجربة الصوت</span>
+          </button>
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="arabic-voice-select"
+            className="block text-xs font-semibold text-[var(--text-muted)]"
+          >
+            الصوت المختار
+          </label>
+          <select
+            id="arabic-voice-select"
+            value={settings.voiceURI || 'auto'}
+            onChange={(e) => {
+              soundFX.tap(settings.soundEnabled);
+              onUpdateSettings({ voiceURI: e.target.value });
+            }}
+            className="w-full min-h-[44px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-xs font-bold text-[var(--text-main)] focus:outline-none focus:border-[var(--accent)]"
+          >
+            <option value="auto">تلقائي (يختار أفضل صوت متاح تلقائياً)</option>
+            {arabicVoices.map((opt) => (
+              <option key={opt.voice.voiceURI} value={opt.voice.voiceURI}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          {arabicVoices.length === 0 && (
+            <p className="text-[11px] text-[var(--text-muted)]">
+              يعتمد على الصوت العربي المدمج في نظام جوالك.
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <span className="text-xs font-semibold text-[var(--text-muted)]">سرعة النطق</span>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: 'بطيء (للأطفال)', rate: 0.84 },
+              { label: 'طبيعي', rate: 0.97 },
+              { label: 'سريع', rate: 1.08 },
+            ].map((item) => {
+              const selected = Math.abs(currentRate - item.rate) < 0.04;
+              return (
+                <button
+                  key={item.rate}
+                  type="button"
+                  onClick={() => {
+                    soundFX.tap(settings.soundEnabled);
+                    onUpdateSettings({ voiceRate: item.rate });
+                  }}
+                  className={`min-h-[42px] rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                      : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-card)]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 

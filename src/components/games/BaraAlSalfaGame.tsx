@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -11,9 +11,11 @@ import {
 import { BARA_ALSALFA_CATEGORIES } from '../../data/gameData';
 import { AppSettings, BaraAlSalfaCategory, Player } from '../../types/game';
 import { soundFX, triggerHaptic } from '../../utils/sound';
+import { speakArabic, stopSpeech } from '../../utils/speech';
 import { GameResultsPodium } from '../GameResultsPodium';
 import { GameStepPlayers } from '../GameStepPlayers';
 import { PassPhoneShield } from '../PassPhoneShield';
+import { SpeakButton } from '../SpeakButton';
 
 interface BaraAlSalfaGameProps {
   players: Player[];
@@ -205,6 +207,18 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
   };
 
   const isImpostor = currentPlayer?.id === impostorId;
+  const revealSpeechText = isImpostor
+    ? 'أنت برا السالفة!'
+    : `أنت داخل السالفة، الموضوع هو: ${secretWord}`;
+
+  useEffect(() => {
+    if (stage === 'REVEAL_CARD' && settings.autoSpeak && currentPlayer) {
+      speakArabic(revealSpeechText);
+    }
+    return () => {
+      stopSpeech();
+    };
+  }, [stage, currentPlayer?.id, settings.autoSpeak, revealSpeechText]);
 
   return (
     <div className="space-y-4">
@@ -297,7 +311,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
           </p>
 
           {isImpostor ? (
-            <div className="rounded-2xl bg-[var(--secondary-soft)] border border-[var(--secondary)]/30 p-6 space-y-2">
+            <div className="rounded-2xl bg-[var(--secondary-soft)] border border-[var(--secondary)]/30 p-6 space-y-3">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--secondary)] text-white flex items-center justify-center mb-2">
                 <EyeOff className="w-6 h-6" />
               </div>
@@ -307,9 +321,12 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
               <p className="text-sm text-[var(--text-main)] leading-relaxed">
                 ما تعرف الموضوع السري. حاول تفهم السالفة من كلام الباقين ولا تخليهم يشكون فيك!
               </p>
+              <div className="pt-1">
+                <SpeakButton text="أنت برا السالفة!" label="اسمع دورك" />
+              </div>
             </div>
           ) : (
-            <div className="rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/25 p-6 space-y-2">
+            <div className="rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/25 p-6 space-y-3">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center mb-2">
                 <Sparkles className="w-6 h-6" />
               </div>
@@ -319,6 +336,9 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
               <h3 className="font-display-ar text-3xl font-bold text-[var(--text-main)]">
                 {secretWord}
               </h3>
+              <div className="pt-1">
+                <SpeakButton text={`السالفة هي: ${secretWord}`} label="اسمع السالفة" />
+              </div>
               <p className="text-xs text-[var(--text-muted)] pt-1">
                 اسأل بذكاء عشان تكشف اللي برا السالفة بدون ما تحرق الكلمة.
               </p>
@@ -328,6 +348,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
           <button
             type="button"
             onClick={() => {
+              stopSpeech();
               soundFX.tap(settings.soundEnabled);
               if (playerCursor + 1 < players.length) {
                 setPlayerCursor(playerCursor + 1);
@@ -351,7 +372,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
             <MessageCircleQuestion className="w-6 h-6 text-[var(--accent)]" />
           </div>
 
-          <div>
+          <div className="space-y-2">
             <p className="text-xs font-semibold text-[var(--accent)] mb-1">
               وقت الأسئلة · سؤال {questionIndex + 1} من {questionPairs.length}
             </p>
@@ -359,7 +380,11 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
               {questionPairs[questionIndex % questionPairs.length]?.asker.name} يسأل{' '}
               {questionPairs[questionIndex % questionPairs.length]?.target.name}
             </h3>
-            <p className="text-xs text-[var(--text-muted)] mt-2 leading-relaxed">
+            <SpeakButton
+              text={`${questionPairs[questionIndex % questionPairs.length]?.asker.name} يسأل ${questionPairs[questionIndex % questionPairs.length]?.target.name}`}
+              label="اسمع الدور"
+            />
+            <p className="text-xs text-[var(--text-muted)] pt-1 leading-relaxed">
               اسأل سؤالاً عن «{selectedCategory.name}» يوضح هل هو فاهم السالفة ولا يموه!
             </p>
           </div>
@@ -420,27 +445,30 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
 
       {stage === 'VOTE_PICK' && currentPlayer && (
         <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 space-y-4 shadow-sm">
-          <div className="text-center">
+          <div className="text-center space-y-2">
             <p className="text-xs font-semibold text-[var(--secondary)]">
               تصويت {currentPlayer.name}
             </p>
             <h3 className="font-display-ar text-xl font-bold text-[var(--text-main)]">
               من هو اللي برا السالفة؟
             </h3>
+            <SpeakButton text={`تصويت ${currentPlayer.name}. من هو اللي برا السالفة؟`} label="اسمع" />
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {players
               .filter((p) => p.id !== currentPlayer.id)
               .map((suspect) => (
-                <button
-                  key={suspect.id}
-                  type="button"
-                  onClick={() => handleVoteForPlayer(suspect.id)}
-                  className="min-h-[54px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-4 text-sm font-bold text-[var(--text-main)] hover:border-[var(--secondary)] active:scale-[0.98] transition-all cursor-pointer truncate"
-                >
-                  {suspect.name}
-                </button>
+                <div key={suspect.id} className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleVoteForPlayer(suspect.id)}
+                    className="flex-1 min-h-[54px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-4 text-sm font-bold text-[var(--text-main)] hover:border-[var(--secondary)] active:scale-[0.98] transition-all cursor-pointer truncate"
+                  >
+                    {suspect.name}
+                  </button>
+                  <SpeakButton variant="icon" text={suspect.name} />
+                </div>
               ))}
           </div>
         </div>
@@ -448,11 +476,15 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
 
       {stage === 'IMPOSTOR_REVEAL' && impostorPlayer && (
         <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-6 text-center space-y-5 shadow-sm">
-          <div className="space-y-1">
+          <div className="space-y-2">
             <p className="text-xs font-semibold text-[var(--secondary)]">انكشف الستار</p>
             <h3 className="font-display-ar text-2xl font-bold text-[var(--text-main)]">
               اللي برا السالفة هو: {impostorPlayer.name}
             </h3>
+            <SpeakButton
+              text={`اللي برا السالفة هو: ${impostorPlayer.name}`}
+              label="اسمع النتيجة"
+            />
           </div>
 
           <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] p-4 space-y-2 text-right">
@@ -488,26 +520,30 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
 
       {stage === 'IMPOSTOR_GUESS' && impostorPlayer && (
         <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 space-y-4 shadow-sm">
-          <div className="text-center space-y-1">
+          <div className="text-center space-y-2">
             <p className="text-xs font-semibold text-[var(--accent)]">
               فرصة أخيرة لـ {impostorPlayer.name}
             </p>
             <h3 className="font-display-ar text-xl font-bold text-[var(--text-main)]">
               وش كانت السالفة الحقيقية؟
             </h3>
-            <p className="text-xs text-[var(--text-muted)]">اختر الكلمة الصحيحة لكسب +15 نقطة</p>
+            <p className="text-xs text-[var(--text-muted)]">
+              اختر الكلمة الصحيحة لكسب +15 نقطة (اضغط السماعة لسماع الخيار)
+            </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {guessOptions.map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => handleImpostorGuess(opt)}
-                className="min-h-[52px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm font-bold text-[var(--text-main)] hover:border-[var(--accent)] active:scale-[0.98] transition-all cursor-pointer"
-              >
-                {opt}
-              </button>
+              <div key={opt} className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleImpostorGuess(opt)}
+                  className="flex-1 min-h-[52px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm font-bold text-[var(--text-main)] hover:border-[var(--accent)] active:scale-[0.98] transition-all cursor-pointer truncate"
+                >
+                  {opt}
+                </button>
+                <SpeakButton variant="icon" text={opt} />
+              </div>
             ))}
           </div>
         </div>

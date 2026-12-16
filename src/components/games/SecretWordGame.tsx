@@ -1,12 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, MessageSquareWarning, RefreshCw } from 'lucide-react';
 import { SECRET_WORDS } from '../../data/gameData';
 import { AppSettings, Player } from '../../types/game';
 import { soundFX, triggerHaptic } from '../../utils/sound';
+import { speakArabic, stopSpeech } from '../../utils/speech';
 import { CircularTimer } from '../CircularTimer';
 import { GameResultsPodium } from '../GameResultsPodium';
 import { GameStepPlayers } from '../GameStepPlayers';
 import { PassPhoneShield } from '../PassPhoneShield';
+import { SpeakButton } from '../SpeakButton';
 
 interface SecretWordGameProps {
   players: Player[];
@@ -62,6 +64,19 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   // Fair points calculation: +10 base, +5 speed bonus if guessed in first half, +5 if after timeout
   const isFast = !timeExpired && remainingSeconds > settings.secretWordSeconds / 2;
   const potentialPoints = timeExpired ? 5 : isFast ? 15 : 10;
+
+  const speechText = showForbidden
+    ? `${currentItem.word}. ممنوع تقول: ${currentItem.forbidden.join('، ')}`
+    : currentItem.word;
+
+  useEffect(() => {
+    if (stage === 'PLAYING' && settings.autoSpeak) {
+      speakArabic(speechText);
+    }
+    return () => {
+      stopSpeech();
+    };
+  }, [stage, currentItem.word, settings.autoSpeak, speechText]);
 
   const startSession = () => {
     soundFX.tap(settings.soundEnabled);
@@ -239,14 +254,16 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             </span>
           </div>
 
-          <div className="w-full rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] py-5 px-4">
-            <p className="text-xs text-[var(--text-muted)] mb-1">كلمة السر (اشرحها بالكلام)</p>
-            <h3 className="font-display-ar text-3xl font-bold text-[var(--text-main)]">
-              {currentItem.word}
-            </h3>
+          <div className="w-full rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] py-5 px-4 space-y-3">
+            <div>
+              <p className="text-xs text-[var(--text-muted)] mb-1">كلمة السر (اشرحها بالكلام)</p>
+              <h3 className="font-display-ar text-3xl font-bold text-[var(--text-main)]">
+                {currentItem.word}
+              </h3>
+            </div>
 
             {showForbidden && (
-              <div className="mt-4 pt-3 border-t border-[var(--border-card)]">
+              <div className="pt-3 border-t border-[var(--border-card)]">
                 <p className="text-[11px] font-bold text-[var(--secondary)] mb-1.5 flex items-center justify-center gap-1">
                   <AlertTriangle className="w-3.5 h-3.5" />
                   <span>كلمات ممنوع نطقها</span>
@@ -265,6 +282,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 </div>
               </div>
             )}
+
+            <SpeakButton text={speechText} label="اسمع الكلمة" />
           </div>
 
           <CircularTimer
@@ -336,24 +355,27 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
       {stage === 'PICK_GUESSER' && (
         <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 text-center space-y-4 shadow-sm">
-          <div>
+          <div className="space-y-1.5">
             <p className="text-xs font-semibold text-[var(--accent)] tabular-nums">
               +{potentialPoints} نقطة لكل من الشارح واللي عرفها
             </p>
             <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)] mt-1">
               من اللي عرف كلمة «{currentItem.word}»؟
             </h3>
+            <SpeakButton text={`من اللي عرف كلمة ${currentItem.word}؟`} label="اسمع" />
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {otherPlayers.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => handleSelectGuesser(p.id)}
-                className="min-h-[48px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm font-bold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer truncate"
-              >
-                {p.name}
-              </button>
+              <div key={p.id} className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSelectGuesser(p.id)}
+                  className="flex-1 min-h-[48px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm font-bold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer truncate"
+                >
+                  {p.name}
+                </button>
+                <SpeakButton variant="icon" text={p.name} />
+              </div>
             ))}
           </div>
           <button

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Eye, Smartphone } from 'lucide-react';
 import { Player } from '../types/game';
+import { SpeakButton } from './SpeakButton';
 
 interface PassPhoneShieldProps {
   player: Player | null;
@@ -17,6 +18,8 @@ export const PassPhoneShield: React.FC<PassPhoneShieldProps> = ({
   buttonLabel,
   onReveal,
 }) => {
+  const turnText = player ? `عطوا الجوال لـ ${player.name}` : 'جهّزوا أنفسكم';
+
   return (
     <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-6 text-center flex flex-col items-center justify-center min-h-[280px] shadow-sm">
       <div className="w-14 h-14 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center mb-4">
@@ -26,10 +29,12 @@ export const PassPhoneShield: React.FC<PassPhoneShieldProps> = ({
       <p className="text-xs font-semibold text-[var(--accent)] mb-1.5">{roleLabel}</p>
 
       <h3 className="font-display-ar text-2xl font-bold text-[var(--text-main)] mb-2">
-        {player ? `عطوا الجوال لـ ${player.name}` : 'جهّزوا أنفسكم'}
+        {turnText}
       </h3>
 
-      <p className="text-sm text-[var(--text-muted)] max-w-sm leading-relaxed mb-6">
+      <SpeakButton text={turnText} label="اسمع الدور" className="mb-3" />
+
+      <p className="text-sm text-[var(--text-muted)] max-w-sm leading-relaxed mb-5">
         {warningText}
       </p>
 

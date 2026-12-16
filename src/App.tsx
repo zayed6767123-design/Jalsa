@@ -14,8 +14,10 @@ import {
 } from 'lucide-react';
 import { BARA_ALSALFA_CATEGORIES, PLAYER_ACCENTS } from './data/gameData';
 import { getThemeById } from './data/themes';
+import { APP_VERSION } from './data/version';
 import { AppSettings, GameId, Player, TabId } from './types/game';
 import { soundFX } from './utils/sound';
+import { setSpeechPreferences } from './utils/speech';
 import { JalsaLogo } from './components/JalsaLogo';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -33,6 +35,9 @@ const STORAGE_KEYS = {
 const DEFAULT_SETTINGS: AppSettings = {
   soundEnabled: true,
   vibrationEnabled: true,
+  autoSpeak: false,
+  voiceURI: 'auto',
+  voiceRate: 0.97,
   secretWordSeconds: 60,
   charadesSeconds: 60,
   themeId: 'indigo-coral',
@@ -74,6 +79,13 @@ export default function App() {
       metaTheme.setAttribute('content', theme.vars['--bg-app']);
     }
   }, [settings.themeId]);
+
+  useEffect(() => {
+    setSpeechPreferences({
+      voiceURI: settings.voiceURI,
+      rate: settings.voiceRate,
+    });
+  }, [settings.voiceURI, settings.voiceRate]);
 
   const handleCopySnap = async () => {
     soundFX.success(settings.soundEnabled);
@@ -424,6 +436,13 @@ export default function App() {
             onResetAllData={handleResetAllData}
           />
         )}
+
+        <footer
+          className="mt-8 pb-1 text-center text-[11px] font-medium text-[var(--text-muted)] opacity-70 tracking-wide tabular-nums"
+          dir="ltr"
+        >
+          {APP_VERSION}
+        </footer>
       </main>
 
       <OfflineIndicator />
