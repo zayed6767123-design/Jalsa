@@ -137,9 +137,9 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                       type="button"
                       onClick={() => {
                         soundFX.tap(soundEnabled);
-                        onUpdateScore(player.id, -1);
+                        onUpdateScore(player.id, -5);
                       }}
-                      aria-label={`إنقاص نقطة من ${player.name}`}
+                      aria-label={`إنقاص 5 نقاط من ${player.name}`}
                       className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                     >
                       <Minus className="w-3.5 h-3.5" />
@@ -153,9 +153,9 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                       type="button"
                       onClick={() => {
                         soundFX.success(soundEnabled);
-                        onUpdateScore(player.id, 1);
+                        onUpdateScore(player.id, 5);
                       }}
-                      aria-label={`إضافة نقطة لـ ${player.name}`}
+                      aria-label={`إضافة 5 نقاط لـ ${player.name}`}
                       className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />

@@ -8,6 +8,7 @@ interface CircularTimerProps {
   soundEnabled: boolean;
   vibrationEnabled: boolean;
   onExpire?: () => void;
+  onTick?: (remainingSeconds: number) => void;
   resetKey?: string | number;
 }
 
@@ -17,22 +18,33 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
   soundEnabled,
   vibrationEnabled,
   onExpire,
+  onTick,
   resetKey,
 }) => {
   const [remaining, setRemaining] = useState(duration);
   const [running, setRunning] = useState(autoStart);
   const expiredFiredRef = useRef(false);
   const onExpireRef = useRef(onExpire);
+  const onTickRef = useRef(onTick);
 
   useEffect(() => {
     onExpireRef.current = onExpire;
   }, [onExpire]);
 
   useEffect(() => {
+    onTickRef.current = onTick;
+  }, [onTick]);
+
+  useEffect(() => {
     setRemaining(duration);
     setRunning(autoStart);
     expiredFiredRef.current = false;
+    onTickRef.current?.(duration);
   }, [duration, autoStart, resetKey]);
+
+  useEffect(() => {
+    onTickRef.current?.(remaining);
+  }, [remaining]);
 
   useEffect(() => {
     if (!running) return;

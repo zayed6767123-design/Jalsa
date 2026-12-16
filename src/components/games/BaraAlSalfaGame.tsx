@@ -65,6 +65,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
   const [guessOptions, setGuessOptions] = useState<string[]>([]);
   const [impostorGuess, setImpostorGuess] = useState<string | null>(null);
   const [roundPoints, setRoundPoints] = useState<Record<string, number>>({});
+  const [roundReasons, setRoundReasons] = useState<Record<string, string>>({});
 
   const questionPairs = useMemo(() => {
     if (players.length < 2) return [];
@@ -91,6 +92,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
     setVotes({});
     setImpostorGuess(null);
     setRoundPoints({});
+    setRoundReasons({});
     soundFX.tap(settings.soundEnabled);
     setStage('REVEAL_SHIELD');
   };
@@ -141,26 +143,64 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
     setImpostorGuess(choice);
 
     const gained: Record<string, number> = {};
-    Object.entries(votes).forEach(([voterId, votedId]) => {
-      if (votedId === impostorId) {
-        gained[voterId] = (gained[voterId] || 0) + 100;
+    const reasons: Record<string, string> = {};
+
+    const crewPlayers = players.filter((p) => p.id !== impostorId);
+    const correctCrewVoters = crewPlayers.filter((p) => votes[p.id] === impostorId);
+    const unanimousCrew =
+      crewPlayers.length > 0 && correctCrewVoters.length === crewPlayers.length;
+
+    // 1. Fair points for crew members
+    crewPlayers.forEach((p) => {
+      if (votes[p.id] === impostorId) {
+        if (unanimousCrew) {
+          gained[p.id] = 15;
+          reasons[p.id] = 'صوّت صح (+10) · كشف جماعي (+5)';
+        } else {
+          gained[p.id] = 10;
+          reasons[p.id] = 'صوّت صح على اللي برا السالفة (+10)';
+        }
+      } else {
+        gained[p.id] = 0;
+        reasons[p.id] = 'تصويت خاطئ (0)';
       }
     });
 
-    const impostorCaught =
+    // 2. Fair points for the impostor based on real evasion + word guess
+    const impostorInTop = voteSummary.topSuspectIds.includes(impostorId);
+    const impostorCaughtSole =
       voteSummary.topSuspectIds.length === 1 && voteSummary.topSuspectIds[0] === impostorId;
-    if (!impostorCaught) {
-      gained[impostorId] = (gained[impostorId] || 0) + 100;
+    const impostorTiedAtTop = impostorInTop && voteSummary.topSuspectIds.length > 1;
+
+    let impostorPts = 0;
+    const impostorReasonParts: string[] = [];
+
+    if (!impostorInTop) {
+      impostorPts += 20;
+      impostorReasonParts.push('نجا من التصويت (+20)');
+    } else if (impostorTiedAtTop) {
+      impostorPts += 10;
+      impostorReasonParts.push('تعادل بالأصوات (+10)');
+    } else if (impostorCaughtSole) {
+      impostorReasonParts.push('انكشف بالتصويت (0)');
     }
+
     if (isCorrect) {
-      gained[impostorId] = (gained[impostorId] || 0) + 100;
+      impostorPts += 15;
+      impostorReasonParts.push('خَمّن السالفة صح (+15)');
+    } else {
+      impostorReasonParts.push('تخمين السالفة خطأ');
     }
+
+    gained[impostorId] = impostorPts;
+    reasons[impostorId] = impostorReasonParts.join(' · ');
 
     Object.entries(gained).forEach(([playerId, pts]) => {
       if (pts > 0) onAwardPoint(playerId, pts);
     });
 
     setRoundPoints(gained);
+    setRoundReasons(reasons);
     setStage('RESULTS');
   };
 
@@ -455,7 +495,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
             <h3 className="font-display-ar text-xl font-bold text-[var(--text-main)]">
               وش كانت السالفة الحقيقية؟
             </h3>
-            <p className="text-xs text-[var(--text-muted)]">اختر الكلمة الصحيحة لكسب +100 نقطة</p>
+            <p className="text-xs text-[var(--text-muted)]">اختر الكلمة الصحيحة لكسب +15 نقطة</p>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -482,7 +522,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
                 <p className="font-bold text-[var(--text-main)]">السالفة كانت: {secretWord}</p>
                 <p className="text-[var(--text-muted)]">
                   اختيار {impostorPlayer?.name}: {impostorGuess}{' '}
-                  {impostorGuess === secretWord ? '(صحيح!)' : '(خطأ)'}
+                  {impostorGuess === secretWord ? '(صحيح! +15)' : '(خطأ)'}
                 </p>
               </div>
             </div>
@@ -492,6 +532,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
             title="نتائج جولة برا السالفة"
             players={players}
             roundPointsMap={roundPoints}
+            roundReasonsMap={roundReasons}
             onPlayAgain={startRound}
             onExitToGames={onBack}
           />

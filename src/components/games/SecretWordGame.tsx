@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, CheckCircle2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, MessageSquareWarning, RefreshCw } from 'lucide-react';
 import { SECRET_WORDS } from '../../data/gameData';
 import { AppSettings, Player } from '../../types/game';
 import { soundFX, triggerHaptic } from '../../utils/sound';
@@ -38,7 +38,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [turnIndex, setTurnIndex] = useState(0);
   const [roundCounter, setRoundCounter] = useState(1);
   const [timeExpired, setTimeExpired] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState(settings.secretWordSeconds);
   const [roundPoints, setRoundPoints] = useState<Record<string, number>>({});
+  const [roundReasons, setRoundReasons] = useState<Record<string, string>>({});
 
   const pool = useMemo(() => {
     const filtered =
@@ -57,20 +59,27 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const currentPlayer = players[turnIndex % Math.max(players.length, 1)] || null;
   const otherPlayers = players.filter((p) => p.id !== currentPlayer?.id);
 
+  // Fair points calculation: +10 base, +5 speed bonus if guessed in first half, +5 if after timeout
+  const isFast = !timeExpired && remainingSeconds > settings.secretWordSeconds / 2;
+  const potentialPoints = timeExpired ? 5 : isFast ? 15 : 10;
+
   const startSession = () => {
     soundFX.tap(settings.soundEnabled);
     setTurnIndex(0);
     setRoundCounter(1);
     setRoundPoints({});
+    setRoundReasons({});
     setTimeExpired(false);
+    setRemainingSeconds(settings.secretWordSeconds);
     setCurrentIndex(Math.floor(Math.random() * pool.length));
     setStage('SHIELD');
   };
 
   const nextTurnOrResults = (advanceTurn: boolean) => {
-    setUsedWords((prev) => [...prev.slice(-40), currentItem.word]);
+    setUsedWords((prev) => [...prev.slice(-50), currentItem.word]);
     setCurrentIndex(Math.floor(Math.random() * pool.length));
     setTimeExpired(false);
+    setRemainingSeconds(settings.secretWordSeconds);
     setRoundCounter((c) => c + 1);
 
     if (advanceTurn) {
@@ -83,18 +92,45 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     setStage('SHIELD');
   };
 
+  const handleForbiddenSlip = () => {
+    soundFX.timeUp(settings.soundEnabled);
+    triggerHaptic(settings.vibrationEnabled, [60, 40, 60]);
+    if (currentPlayer) {
+      setRoundReasons((prev) => ({
+        ...prev,
+        [currentPlayer.id]: prev[currentPlayer.id] || 'نطق كلمة ممنوعة (0)',
+      }));
+    }
+    nextTurnOrResults(true);
+  };
+
   const handleSelectGuesser = (guesserId: string | null) => {
     soundFX.success(settings.soundEnabled);
+    const pts = potentialPoints;
+    const tag = timeExpired ? 'بعد الوقت (+5)' : isFast ? 'سرعة فائقة (+15)' : 'شرح ناجح (+10)';
     const updated: Record<string, number> = { ...roundPoints };
+    const nextReasons: Record<string, string> = { ...roundReasons };
+
     if (currentPlayer) {
-      onAwardPoint(currentPlayer.id, 1);
-      updated[currentPlayer.id] = (updated[currentPlayer.id] || 0) + 1;
+      onAwardPoint(currentPlayer.id, pts);
+      updated[currentPlayer.id] = (updated[currentPlayer.id] || 0) + pts;
+      nextReasons[currentPlayer.id] = tag;
     }
     if (guesserId) {
-      onAwardPoint(guesserId, 1);
-      updated[guesserId] = (updated[guesserId] || 0) + 1;
+      onAwardPoint(guesserId, pts);
+      updated[guesserId] = (updated[guesserId] || 0) + pts;
+      const guessTag = timeExpired
+        ? 'تخمين بعد الوقت (+5)'
+        : isFast
+          ? 'تخمين سريع (+15)'
+          : 'عرف الكلمة (+10)';
+      nextReasons[guesserId] = nextReasons[guesserId]
+        ? `${nextReasons[guesserId]} · ${guessTag}`
+        : guessTag;
     }
+
     setRoundPoints(updated);
+    setRoundReasons(nextReasons);
     nextTurnOrResults(true);
   };
 
@@ -112,7 +148,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
         <div className="text-center">
           <h2 className="font-display-ar text-base font-bold text-[var(--text-main)]">كلمة السر</h2>
-          <p className="text-[11px] text-[var(--text-muted)]">اشرح الكلمة بدون نطق الممنوعات</p>
+          <p className="text-[11px] text-[var(--text-muted)]">شرح بالكلام بدون نطق الممنوعات</p>
         </div>
 
         <button
@@ -130,26 +166,34 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
       {stage === 'CATEGORY' && (
         <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 shadow-sm">
-          <p className="text-xs font-semibold text-[var(--accent)] mb-1">الخطوة 1</p>
+          <p className="text-xs font-semibold text-[var(--accent)] mb-1">الخطوة 1 · شرح شفهي</p>
           <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)] mb-3">
             اختر التصنيف
           </h3>
           <div className="grid grid-cols-2 gap-2.5">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  soundFX.tap(settings.soundEnabled);
-                  setSelectedCategory(cat);
-                  setStage('PLAYERS');
-                }}
-                className="min-h-[58px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 text-right hover:border-[var(--accent)] active:scale-[0.98] transition-all cursor-pointer flex items-center justify-between"
-              >
-                <span className="text-sm font-bold text-[var(--text-main)]">{cat}</span>
-                <span className="text-xs text-[var(--accent)]">←</span>
-              </button>
-            ))}
+            {categories.map((cat) => {
+              const count =
+                cat === 'الكل'
+                  ? SECRET_WORDS.length
+                  : SECRET_WORDS.filter((w) => w.category === cat).length;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    soundFX.tap(settings.soundEnabled);
+                    setSelectedCategory(cat);
+                    setStage('PLAYERS');
+                  }}
+                  className="min-h-[62px] rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 text-right hover:border-[var(--accent)] active:scale-[0.98] transition-all cursor-pointer flex flex-col justify-between"
+                >
+                  <span className="text-sm font-bold text-[var(--text-main)]">{cat}</span>
+                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                    {count} كلمة
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -171,34 +215,41 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         <PassPhoneShield
           player={currentPlayer}
           roleLabel={`دور ${turnIndex + 1} من ${players.length} · ${currentItem.category}`}
-          warningText="تأكد أن محد يشوف الشاشة غيرك! اشرح الكلمة للمجموعة بدون نطق الكلمات الممنوعة."
+          warningText="تكلّم بحرية لتوصيل الكلمة للمجموعة، لكن إياك تنطق أي كلمة من الكلمات الممنوعة الثلاث!"
           buttonLabel={currentPlayer ? `أنا ${currentPlayer.name} — اكشف الكلمة` : 'اكشف الكلمة'}
           onReveal={() => {
             soundFX.tap(settings.soundEnabled);
             triggerHaptic(settings.vibrationEnabled, 20);
             setTimeExpired(false);
+            setRemainingSeconds(settings.secretWordSeconds);
             setStage('PLAYING');
           }}
         />
       )}
 
       {stage === 'PLAYING' && (
-        <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 flex flex-col items-center text-center gap-5 shadow-sm">
-          <div className="text-xs font-semibold text-[var(--accent)]">
-            {currentItem.category}
-            {currentPlayer ? ` · يشرح: ${currentPlayer.name}` : ''}
+        <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 flex flex-col items-center text-center gap-4 shadow-sm">
+          <div className="w-full flex items-center justify-between text-xs font-semibold">
+            <span className="text-[var(--accent)]">
+              {currentItem.category}
+              {currentPlayer ? ` · يشرح: ${currentPlayer.name}` : ''}
+            </span>
+            <span className="tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
+              +{potentialPoints} نقطة {isFast ? '⚡ سرعة' : ''}
+            </span>
           </div>
 
           <div className="w-full rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] py-5 px-4">
-            <p className="text-xs text-[var(--text-muted)] mb-1">كلمة السر</p>
+            <p className="text-xs text-[var(--text-muted)] mb-1">كلمة السر (اشرحها بالكلام)</p>
             <h3 className="font-display-ar text-3xl font-bold text-[var(--text-main)]">
               {currentItem.word}
             </h3>
 
             {showForbidden && (
               <div className="mt-4 pt-3 border-t border-[var(--border-card)]">
-                <p className="text-[11px] font-bold text-[var(--secondary)] mb-1">
-                  كلمات ممنوع نطقها
+                <p className="text-[11px] font-bold text-[var(--secondary)] mb-1.5 flex items-center justify-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>كلمات ممنوع نطقها</span>
                 </p>
                 <div className="flex items-center justify-center flex-wrap gap-2 text-sm font-bold text-[var(--text-main)]">
                   {currentItem.forbidden.map((fw, idx) => (
@@ -222,12 +273,13 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             soundEnabled={settings.soundEnabled}
             vibrationEnabled={settings.vibrationEnabled}
             resetKey={`${roundCounter}-${currentItem.word}`}
+            onTick={setRemainingSeconds}
             onExpire={() => setTimeExpired(true)}
           />
 
           {timeExpired && (
             <p className="w-full rounded-xl bg-red-500/10 border border-red-500/30 px-3 py-2 text-xs font-bold text-red-500">
-              انتهى الوقت!
+              انتهى الوقت! (+5 نقاط فقط عند التخمين)
             </p>
           )}
 
@@ -242,8 +294,19 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               className="col-span-2 min-h-[50px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 cursor-pointer"
             >
               <CheckCircle2 className="w-5 h-5" />
-              <span>عرفوها! (+نقطة)</span>
+              <span>عرفوها! (+{potentialPoints} نقطة)</span>
             </button>
+
+            {showForbidden && (
+              <button
+                type="button"
+                onClick={handleForbiddenSlip}
+                className="col-span-2 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 text-xs font-bold text-red-500 hover:bg-red-500/15 cursor-pointer"
+              >
+                <MessageSquareWarning className="w-4 h-4" />
+                <span>نطق كلمة ممنوعة! (انحرقت — 0 نقطة)</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -273,9 +336,14 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
       {stage === 'PICK_GUESSER' && (
         <div className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-5 text-center space-y-4 shadow-sm">
-          <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
-            من اللي عرف كلمة «{currentItem.word}»؟
-          </h3>
+          <div>
+            <p className="text-xs font-semibold text-[var(--accent)] tabular-nums">
+              +{potentialPoints} نقطة لكل من الشارح واللي عرفها
+            </p>
+            <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)] mt-1">
+              من اللي عرف كلمة «{currentItem.word}»؟
+            </h3>
+          </div>
           <div className="grid grid-cols-2 gap-2.5">
             {otherPlayers.map((p) => (
               <button
@@ -293,7 +361,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             onClick={() => handleSelectGuesser(null)}
             className="min-h-[40px] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
           >
-            نقطة لـ {currentPlayer?.name} فقط
+            نقاط لـ {currentPlayer?.name} فقط
           </button>
         </div>
       )}
@@ -303,6 +371,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           title="نتائج كلمة السر"
           players={players}
           roundPointsMap={roundPoints}
+          roundReasonsMap={roundReasons}
           onPlayAgain={startSession}
           onExitToGames={onBack}
         />

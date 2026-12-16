@@ -12,7 +12,7 @@ import {
   EyeOff,
   X,
 } from 'lucide-react';
-import { PLAYER_ACCENTS } from './data/gameData';
+import { BARA_ALSALFA_CATEGORIES, PLAYER_ACCENTS } from './data/gameData';
 import { getThemeById } from './data/themes';
 import { AppSettings, GameId, Player, TabId } from './types/game';
 import { soundFX } from './utils/sound';
@@ -314,7 +314,7 @@ export default function App() {
                 </div>
 
                 <div className="pt-3 mt-3 border-t border-current/15 flex items-center justify-between text-xs font-bold">
-                  <span>8 تصنيفات</span>
+                  <span>{BARA_ALSALFA_CATEGORIES.length} تصنيفات</span>
                   <span>ابدأ ←</span>
                 </div>
               </button>
@@ -369,7 +369,7 @@ export default function App() {
                     بدون كلام
                   </h2>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                    مثّل المشهد بالإشارة والحركة بدون صوت.
+                    مثّل الاسم بالإشارة والحركة بدون صوت.
                   </p>
                 </div>
 
