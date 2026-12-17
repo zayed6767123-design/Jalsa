@@ -8,6 +8,7 @@ import { CategoryIconBadge } from './CategoryArtwork';
 interface GameStepPlayersProps {
   players: Player[];
   minPlayers: number;
+  maxPlayers?: number;
   categoryLabel: string;
   categoryId?: string;
   soundEnabled: boolean;
@@ -21,6 +22,7 @@ interface GameStepPlayersProps {
 export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
   players,
   minPlayers,
+  maxPlayers = 14,
   categoryLabel,
   categoryId,
   soundEnabled,
@@ -41,8 +43,8 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
       setError(isEn ? 'Enter a player name first' : 'اكتب اسم اللاعب أولاً');
       return;
     }
-    if (players.length >= 12) {
-      setError(isEn ? 'Maximum 12 players' : 'الحد الأقصى 12 لاعباً');
+    if (players.length >= maxPlayers) {
+      setError(isEn ? `Maximum ${maxPlayers} players` : `الحد الأقصى ${maxPlayers} لاعباً`);
       return;
     }
     if (players.some((p) => p.name.toLowerCase() === cleaned.toLowerCase())) {
@@ -76,7 +78,7 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
             </div>
           </div>
           <span className="tabular-nums text-xs font-extrabold text-[var(--text-muted)] shrink-0">
-            {players.length} / 12
+            {players.length} / {maxPlayers}
           </span>
         </div>
 
@@ -150,7 +152,10 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
       <div className="flex items-center gap-2.5">
         <button
           type="button"
-          onClick={onBackToCategories}
+          onClick={() => {
+            soundFX.tap(soundEnabled);
+            onBackToCategories();
+          }}
           className="btn-arcade-soft min-h-[50px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] px-4 text-sm font-extrabold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
         >
           {isEn ? 'Category' : 'تغيير الفئة'}

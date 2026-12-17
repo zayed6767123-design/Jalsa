@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BookOpen,
   Check,
   Copy,
   ExternalLink,
@@ -19,9 +20,12 @@ import { setSpeechPreferences } from './utils/speech';
 import {
   BaraAlSalfa3DArt,
   Charades3DArt,
+  Mafia3DArt,
   SecretWord3DArt,
   Trophy3DArt,
 } from './components/GameIllustrations';
+import { CountryBackdrop } from './components/CountryBackdrop';
+import { GamesGuideModal } from './components/GamesGuideModal';
 import { JalsaLogo } from './components/JalsaLogo';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
@@ -30,6 +34,7 @@ import { SettingsView } from './components/SettingsView';
 import { BaraAlSalfaGame } from './components/games/BaraAlSalfaGame';
 import { SecretWordGame } from './components/games/SecretWordGame';
 import { CharadesGame } from './components/games/CharadesGame';
+import { MafiaGame } from './components/games/MafiaGame';
 
 const STORAGE_KEYS = {
   players: 'jalsa_players_v2',
@@ -70,6 +75,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [activeGame, setActiveGame] = useState<GameId | null>(null);
   const [showSnapModal, setShowSnapModal] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
   const [copiedSnap, setCopiedSnap] = useState(false);
 
   const lang: AppLanguage = settings.language || 'ar';
@@ -78,6 +84,8 @@ export default function App() {
   useEffect(() => {
     const theme = getThemeById(settings.themeId);
     const root = document.documentElement;
+    root.setAttribute('data-theme', theme.id);
+    root.setAttribute('data-theme-category', theme.category);
     Object.entries(theme.vars).forEach(([key, value]) => {
       root.style.setProperty(key, value);
     });
@@ -224,13 +232,26 @@ export default function App() {
             onBack={() => setActiveGame(null)}
           />
         );
+      case 'mafia':
+        return (
+          <MafiaGame
+            players={players}
+            settings={settings}
+            onAddPlayer={handleAddPlayer}
+            onRemovePlayer={handleRemovePlayer}
+            onAwardPoint={handleAwardPoint}
+            onBack={() => setActiveGame(null)}
+          />
+        );
       default:
         return null;
     }
   };
 
   return (
-    <div className="min-h-dvh text-[var(--text-main)] flex flex-col">
+    <div className="min-h-dvh text-[var(--text-main)] flex flex-col relative">
+      <CountryBackdrop themeId={settings.themeId} />
+
       {/* Compact Sticky Top App Bar */}
       <header
         className="sticky top-0 z-30 h-14 backdrop-blur-md border-b border-[var(--border-card)]"
@@ -275,20 +296,35 @@ export default function App() {
             </button>
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <PWAInstallButton variant="compact" language={lang} />
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <PWAInstallButton variant="compact" language={lang} soundEnabled={settings.soundEnabled} />
 
             {/* Quick 1-tap AR / EN toggle */}
             <button
               type="button"
               onClick={toggleLanguage}
               aria-label={isEn ? 'التبديل إلى العربية' : 'Switch to English'}
-              className="btn-arcade-soft min-h-[38px] min-w-[42px] flex items-center justify-center rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+              className="btn-arcade-soft min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-2 text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer shrink-0"
             >
               {isEn ? 'ع' : 'EN'}
             </button>
 
-            {/* Snapchat primary button beside People icon */}
+            {/* How to Play Guide button right beside Snapchat */}
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.tap(settings.soundEnabled);
+                setShowGuideModal(true);
+              }}
+              aria-label={isEn ? 'How to play all games' : 'شرح الألعاب بالتفصيل'}
+              title={isEn ? 'How to play' : 'شرح الألعاب'}
+              className="btn-arcade-soft min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--border-card)] bg-[var(--accent-soft)] px-2.5 text-xs font-extrabold text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+            >
+              <BookOpen className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">{isEn ? 'Guide' : 'الشرح'}</span>
+            </button>
+
+            {/* Snapchat primary button beside Guide */}
             <button
               type="button"
               onClick={() => {
@@ -317,7 +353,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 pt-4 pb-24 md:pb-10">
+      <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-4 pt-4 pb-24 md:pb-10">
         {activeTab === 'home' && activeGame && renderActiveGame()}
 
         {activeTab === 'home' && !activeGame && (
@@ -336,19 +372,19 @@ export default function App() {
             </div>
 
             {/* Prominent Install Banner on Website (auto-hidden when installed as PWA) */}
-            <PWAInstallButton variant="banner" language={lang} />
+            <PWAInstallButton variant="banner" language={lang} soundEnabled={settings.soundEnabled} />
 
-            {/* Tactile 3D Party Game Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3.5">
+            {/* Tactile 3D Party Game Cards (2x2 Balanced Grid) */}
+            <div className="grid grid-cols-2 gap-3.5">
               {/* Featured 3D Hero Card: برا السالفة / Out of the Loop */}
               <button
                 type="button"
                 onClick={() => openGame('bara-alsalfa')}
-                className="btn-arcade col-span-2 md:col-span-1 text-start rounded-3xl bg-[var(--accent)] p-5 text-[var(--accent-fg)] cursor-pointer flex flex-col justify-between min-h-[196px] relative overflow-hidden"
+                className="btn-arcade col-span-2 sm:col-span-1 text-start rounded-3xl bg-[var(--accent)] p-5 text-[var(--accent-fg)] cursor-pointer flex flex-col justify-between min-h-[196px] relative overflow-hidden"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="rounded-2xl bg-black/15 p-1.5 backdrop-blur-xs">
-                    <BaraAlSalfa3DArt className="w-14 h-14" />
+                    <BaraAlSalfa3DArt className="w-13 h-13" />
                   </div>
                   <span className="rounded-xl bg-black/20 px-2.5 py-1 text-[11px] font-extrabold">
                     {isEn ? '3+ Players' : '3+ لاعبين'}
@@ -373,6 +409,41 @@ export default function App() {
                       : `${BARA_ALSALFA_CATEGORIES.length} تصنيفات`}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-xl bg-black/20 px-2.5 py-1">
+                    <Play className="w-3 h-3 fill-current" />
+                    <span>{isEn ? 'Play' : 'العب'}</span>
+                  </span>
+                </div>
+              </button>
+
+              {/* المافيا / Mafia (Judge Guided) */}
+              <button
+                type="button"
+                onClick={() => openGame('mafia')}
+                className="game-surface btn-arcade-soft col-span-2 sm:col-span-1 text-start rounded-3xl border-2 border-[var(--secondary)]/45 bg-[var(--bg-card)] p-5 hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between min-h-[196px]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="rounded-2xl bg-[var(--secondary-soft)] p-1.5">
+                    <Mafia3DArt className="w-13 h-13" />
+                  </div>
+                  <span className="rounded-xl bg-[var(--secondary)] text-white px-2.5 py-1 text-[11px] font-extrabold tabular-nums">
+                    {isEn ? '3–14 Players' : '3–14 لاعب'}
+                  </span>
+                </div>
+
+                <div className="space-y-1 mt-3">
+                  <h2 className="font-display-ar text-xl font-extrabold text-[var(--text-main)]">
+                    {isEn ? 'Mafia' : 'المافيا'}
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    {isEn
+                      ? 'Human Judge leads Night & Day! Mafia, Doctor, Sheikh & live voting.'
+                      : 'بقيادة الحكم: مافيا، طبيب، شيخ، نقاش نهار وتصويت سريع.'}
+                  </p>
+                </div>
+
+                <div className="pt-3 mt-3 border-t border-[var(--border-card)] flex items-center justify-between text-xs font-extrabold text-[var(--accent)]">
+                  <span>{isEn ? 'Judge Mode' : 'بقيادة الحكم'}</span>
+                  <span className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1">
                     <Play className="w-3 h-3 fill-current" />
                     <span>{isEn ? 'Play' : 'العب'}</span>
                   </span>
@@ -510,11 +581,22 @@ export default function App() {
 
       <OfflineIndicator language={lang} />
 
+      <GamesGuideModal
+        open={showGuideModal}
+        language={lang}
+        soundEnabled={settings.soundEnabled}
+        onClose={() => setShowGuideModal(false)}
+        onSelectGame={(id) => openGame(id)}
+      />
+
       {/* Snapchat Ideas Modal */}
       {showSnapModal && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={() => setShowSnapModal(false)}
+          onClick={() => {
+            soundFX.tap(settings.soundEnabled);
+            setShowSnapModal(false);
+          }}
         >
           <div
             className="w-full max-w-sm rounded-3xl bg-[var(--bg-card)] p-6 shadow-2xl border-2 border-[var(--border-card)] text-center space-y-4"
@@ -533,7 +615,10 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={() => setShowSnapModal(false)}
+                onClick={() => {
+                  soundFX.tap(settings.soundEnabled);
+                  setShowSnapModal(false);
+                }}
                 aria-label={isEn ? 'Close' : 'إغلاق'}
                 className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
               >
@@ -584,6 +669,7 @@ export default function App() {
                 href="https://www.snapchat.com/add/t67i9l"
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => soundFX.tap(settings.soundEnabled)}
                 className="btn-arcade min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl bg-[#FFFC00] border border-black/10 text-xs font-extrabold text-[#11131A] hover:bg-[#F3F000]"
               >
                 <ExternalLink className="w-4 h-4" />

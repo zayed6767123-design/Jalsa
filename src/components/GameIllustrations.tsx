@@ -106,3 +106,92 @@ export const Trophy3DArt: React.FC<IllustrationProps> = ({ className = 'w-12 h-1
     <path d="M23 19L24.5 31" stroke="#FEF3C7" strokeWidth="3" strokeLinecap="round" />
   </svg>
 );
+
+/** 3D Fedora Hat & Mystery Mask Emblem for Mafia / لعبة المافيا */
+export const Mafia3DArt: React.FC<IllustrationProps> = ({ className = 'w-16 h-16' }) => (
+  <svg viewBox="0 0 96 96" fill="none" className={className} aria-hidden="true">
+    <ellipse cx="48" cy="79" rx="28" ry="6" fill="rgba(0,0,0,0.18)" />
+    <path
+      d="M28 45L33 21C34 18 37 16 40 16H56C59 16 62 18 63 21L68 45H28Z"
+      fill="var(--text-main)"
+    />
+    <path d="M29.5 39H66.5L68 45H28L29.5 39Z" fill="var(--secondary)" />
+    <ellipse cx="48" cy="46" rx="34" ry="8" fill="var(--accent)" />
+    <ellipse cx="48" cy="44" rx="32" ry="6.5" fill="var(--text-main)" fillOpacity="0.92" />
+    <path
+      d="M25 56C25 52 33 50 48 50C63 50 71 52 71 56C71 64 63 70 55 70C51 70 49.5 67 48 67C46.5 67 45 70 41 70C33 70 25 64 25 56Z"
+      fill="var(--secondary)"
+      stroke="#FFFFFF"
+      strokeWidth="2"
+    />
+    <ellipse cx="37.5" cy="59" rx="6" ry="3.4" fill="#11131A" />
+    <ellipse cx="58.5" cy="59" rx="6" ry="3.4" fill="#11131A" />
+  </svg>
+);
+
+export type MafiaRoleArtKind = 'mafia' | 'doctor' | 'sheikh' | 'citizen' | 'judge';
+
+export const MafiaRoleArt: React.FC<{ role: MafiaRoleArtKind; className?: string }> = ({
+  role,
+  className = 'w-12 h-12',
+}) => {
+  switch (role) {
+    case 'mafia':
+      return (
+        <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+          <path d="M18 28L22 14C23 11.5 25 10 28 10H36C39 10 41 11.5 42 14L46 28H18Z" fill="#18181B" />
+          <rect x="19" y="23" width="26" height="4.5" fill="#DC2626" />
+          <ellipse cx="32" cy="28" rx="22" ry="5.5" fill="#27272A" />
+          <path
+            d="M14 37C14 34 21 32 32 32C43 32 50 34 50 37C50 44 43 49 37 49C34.5 49 33 47 32 47C31 47 29.5 49 27 49C21 49 14 44 14 37Z"
+            fill="#DC2626"
+          />
+          <ellipse cx="24" cy="40" rx="4.5" ry="2.6" fill="#11131A" />
+          <ellipse cx="40" cy="40" rx="4.5" ry="2.6" fill="#11131A" />
+        </svg>
+      );
+    case 'doctor':
+      return (
+        <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+          <path
+            d="M32 8L52 16V31C52 44 43 53 32 57C21 53 12 44 12 31V16L32 8Z"
+            fill="#10B981"
+          />
+          <rect x="28" y="20" width="8" height="24" rx="2.5" fill="#FFFFFF" />
+          <rect x="20" y="28" width="24" height="8" rx="2.5" fill="#FFFFFF" />
+        </svg>
+      );
+    case 'sheikh':
+      return (
+        <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+          <circle cx="28" cy="28" r="16" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="4.5" />
+          <circle cx="28" cy="28" r="8" fill="var(--secondary)" fillOpacity="0.28" />
+          <path d="M23 26L27 30L34 22" stroke="var(--accent)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M40 40L52 52" stroke="var(--secondary)" strokeWidth="6" strokeLinecap="round" />
+          <circle cx="15" cy="14" r="2.8" fill="var(--secondary)" />
+        </svg>
+      );
+    case 'judge':
+      return (
+        <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+          <rect x="14" y="48" width="36" height="6" rx="3" fill="var(--accent)" />
+          <g transform="rotate(-35 32 28)">
+            <rect x="22" y="13" width="20" height="12" rx="3.5" fill="var(--secondary)" />
+            <rect x="29" y="25" width="6" height="22" rx="3" fill="var(--accent)" />
+          </g>
+        </svg>
+      );
+    case 'citizen':
+    default:
+      return (
+        <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+          <circle cx="32" cy="32" r="21" fill="var(--accent)" fillOpacity="0.16" stroke="var(--accent)" strokeWidth="3" />
+          <path d="M21 34V47H43V34L32 22L21 34Z" fill="var(--accent)" />
+          <path d="M17 33L32 18L47 33" stroke="var(--secondary)" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="28.5" y="36" width="7" height="11" rx="2" fill="var(--accent-fg)" />
+        </svg>
+      );
+  }
+};
+
+

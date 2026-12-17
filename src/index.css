@@ -39,6 +39,12 @@
     overflow-x: hidden;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
+
+  html[data-theme-category='countries'] .game-surface,
+  html[data-theme-category='countries'] section {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
 }
 
 .font-display-ar {

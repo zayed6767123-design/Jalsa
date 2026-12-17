@@ -1,4 +1,4 @@
-export type GameId = 'bara-alsalfa' | 'secret-word' | 'charades';
+export type GameId = 'bara-alsalfa' | 'secret-word' | 'charades' | 'mafia';
 
 export type TabId = 'home' | 'scoreboard' | 'settings';
 
@@ -9,7 +9,33 @@ export interface LocalizedText {
   en: string;
 }
 
-export type ThemeId =
+export type ThemeCategory = 'colors' | 'countries';
+
+export type CountryThemeId =
+  | 'jordan'
+  | 'palestine'
+  | 'saudi'
+  | 'egypt'
+  | 'uae'
+  | 'iraq'
+  | 'syria'
+  | 'lebanon'
+  | 'kuwait'
+  | 'qatar'
+  | 'bahrain'
+  | 'oman'
+  | 'yemen'
+  | 'morocco'
+  | 'algeria'
+  | 'tunisia'
+  | 'libya'
+  | 'sudan'
+  | 'mauritania'
+  | 'somalia'
+  | 'djibouti'
+  | 'comoros';
+
+export type ColorThemeId =
   | 'indigo-coral'
   | 'olive-gold'
   | 'burgundy-black'
@@ -17,6 +43,8 @@ export type ThemeId =
   | 'navy-sky'
   | 'charcoal-peach'
   | 'plum-rose';
+
+export type ThemeId = ColorThemeId | CountryThemeId;
 
 export interface Player {
   id: string;

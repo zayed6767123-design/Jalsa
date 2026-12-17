@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  Flag,
   Languages,
   MessageSquareHeart,
   Palette,
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react';
 import { APP_THEMES, getThemeById } from '../data/themes';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { AppLanguage, AppSettings } from '../types/game';
+import { AppLanguage, AppSettings, ThemeCategory } from '../types/game';
 import { soundFX } from '../utils/sound';
 import {
   getVoicesForLanguage,
@@ -29,6 +30,7 @@ import {
   subscribeVoicesChanged,
 } from '../utils/speech';
 import { PWAInstallButton } from './PWAInstallButton';
+import { ThemeEmblem } from './ThemeEmblem';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -61,6 +63,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [lang]);
 
   const activeTheme = getThemeById(settings.themeId);
+  const [themeTab, setThemeTab] = useState<ThemeCategory>(() => activeTheme.category);
   const currentRate = settings.voiceRate ?? 0.97;
 
   const knobTranslate = (enabled: boolean) => {
@@ -147,13 +150,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         type="button"
         onClick={() => {
           soundFX.tap(settings.soundEnabled);
+          setThemeTab(activeTheme.category);
           setShowThemePicker(true);
         }}
         className="w-full text-start rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 flex items-center justify-between gap-3 shadow-sm hover:border-[var(--accent)] transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
-            <Palette className="w-5 h-5 text-[var(--accent)]" />
+          <div className="w-12 h-11 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0 overflow-hidden">
+            {activeTheme.category === 'countries' ? (
+              <ThemeEmblem themeId={activeTheme.id} className="w-10 h-7" />
+            ) : (
+              <Palette className="w-5 h-5 text-[var(--accent)]" />
+            )}
           </div>
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-[var(--text-main)]">
@@ -161,8 +169,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </h3>
             <p className="text-xs text-[var(--text-muted)] truncate">
               {isEn
-                ? `Current theme: ${activeTheme.name.en}`
-                : `التصميم الحالي: ${activeTheme.name.ar}`}
+                ? `Current: ${activeTheme.name.en}${activeTheme.landmark ? ` · ${activeTheme.landmark.en}` : ''}`
+                : `التصميم الحالي: ${activeTheme.name.ar}${activeTheme.landmark ? ` · ${activeTheme.landmark.ar}` : ''}`}
             </p>
           </div>
         </div>
@@ -314,6 +322,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => {
+              soundFX.tap(settings.soundEnabled);
               speakText(
                 isEn
                   ? 'Welcome to Jalsa! Get ready to play together.'
@@ -543,7 +552,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 : 'أوفلاين نشط'}
           </span>
         </div>
-        <PWAInstallButton variant="full" language={lang} />
+        <PWAInstallButton variant="full" language={lang} soundEnabled={settings.soundEnabled} />
       </section>
 
       {/* Clear data */}
@@ -559,12 +568,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <button
           type="button"
           onClick={() => {
+            soundFX.tap(settings.soundEnabled);
             if (!confirmClear) {
               setConfirmClear(true);
               window.setTimeout(() => setConfirmClear(false), 3500);
               return;
             }
-            soundFX.tap(settings.soundEnabled);
             onResetAllData();
             setConfirmClear(false);
           }}
@@ -582,27 +591,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Theme Picker Modal */}
       {showThemePicker && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={() => setShowThemePicker(false)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4"
+          onClick={() => {
+            soundFX.tap(settings.soundEnabled);
+            setShowThemePicker(false);
+          }}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-[var(--bg-card)] border border-[var(--border-card)] p-5 shadow-2xl space-y-4 max-h-[85dvh] overflow-y-auto"
+            className="w-full max-w-md rounded-3xl bg-[var(--bg-card)] border-2 border-[var(--border-card)] p-5 shadow-2xl space-y-4 max-h-[86dvh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3 shrink-0">
               <div className="text-start">
-                <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
+                <h3 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
                   {isEn ? 'Customize Your Theme' : 'اصنع تصميمك الخاص'}
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
                   {isEn
-                    ? 'Pick your favorite dual-color style'
-                    : 'اختر دمج اللونين المفضل لديك لتغيير شكل التطبيق'}
+                    ? 'Choose classic colors or Arab countries with iconic landmark backdrops'
+                    : 'اختر الألوان الأساسية أو أي دولة عربية بعلمها وأشهر معلم بالخلفية'}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setShowThemePicker(false)}
+                onClick={() => {
+                  soundFX.tap(settings.soundEnabled);
+                  setShowThemePicker(false);
+                }}
                 aria-label={isEn ? 'Close' : 'إغلاق'}
                 className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
               >
@@ -610,9 +625,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5">
-              {APP_THEMES.map((theme) => {
+            {/* Theme Category Tabs: ألوان | الدول العربية */}
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.tap(settings.soundEnabled);
+                  setThemeTab('colors');
+                }}
+                className={`min-h-[42px] rounded-xl flex items-center justify-center gap-2 text-xs font-extrabold transition-all cursor-pointer ${
+                  themeTab === 'colors'
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+              >
+                <Palette className="w-4 h-4" />
+                <span>{isEn ? 'Colors (7)' : 'ألوان (7)'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.tap(settings.soundEnabled);
+                  setThemeTab('countries');
+                }}
+                className={`min-h-[42px] rounded-xl flex items-center justify-center gap-2 text-xs font-extrabold transition-all cursor-pointer ${
+                  themeTab === 'countries'
+                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                }`}
+              >
+                <Flag className="w-4 h-4" />
+                <span>{isEn ? 'Arab Countries (22)' : 'الدول العربية (22)'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 overflow-y-auto pr-0.5 flex-1">
+              {APP_THEMES.filter((t) => t.category === themeTab).map((theme) => {
                 const isSelected = theme.id === activeTheme.id;
+                const isCountry = theme.category === 'countries';
+
                 return (
                   <button
                     key={theme.id}
@@ -621,33 +672,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       soundFX.success(settings.soundEnabled);
                       onUpdateSettings({ themeId: theme.id });
                     }}
-                    className={`w-full min-h-[58px] rounded-2xl border p-3.5 flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                    className={`w-full min-h-[64px] rounded-2xl border-2 p-3 flex items-center justify-between gap-3 transition-all cursor-pointer ${
                       isSelected
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                         : 'border-[var(--border-card)] bg-[var(--bg-subtle)] hover:border-[var(--accent)]'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className="w-10 h-10 rounded-full border border-black/15 overflow-hidden flex rotate-45 shrink-0 shadow-sm"
-                        aria-hidden="true"
-                      >
-                        <span
-                          className="w-1/2 h-full"
-                          style={{ backgroundColor: theme.swatchPrimary }}
-                        />
-                        <span
-                          className="w-1/2 h-full"
-                          style={{ backgroundColor: theme.swatchSecondary }}
-                        />
+                      {isCountry ? (
+                        <div className="w-13 h-10 rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] flex items-center justify-center shrink-0 shadow-sm overflow-hidden">
+                          <ThemeEmblem themeId={theme.id} className="w-12 h-8" />
+                        </div>
+                      ) : (
+                        <div
+                          className="w-10 h-10 rounded-full border border-black/15 overflow-hidden flex rotate-45 shrink-0 shadow-sm"
+                          aria-hidden="true"
+                        >
+                          <span
+                            className="w-1/2 h-full"
+                            style={{ backgroundColor: theme.swatchPrimary }}
+                          />
+                          <span
+                            className="w-1/2 h-full"
+                            style={{ backgroundColor: theme.swatchSecondary }}
+                          />
+                        </div>
+                      )}
+
+                      <div className="text-start min-w-0 space-y-0.5">
+                        <span className="block text-sm font-extrabold text-[var(--text-main)]">
+                          {isEn ? theme.name.en : theme.name.ar}
+                        </span>
+                        {theme.landmark && (
+                          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                            {isEn ? theme.landmark.en : theme.landmark.ar}
+                          </p>
+                        )}
                       </div>
-                      <span className="text-sm font-bold text-[var(--text-main)] truncate">
-                        {isEn ? theme.name.en : theme.name.ar}
-                      </span>
                     </div>
 
                     {isSelected && (
-                      <span className="w-7 h-7 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center shrink-0">
+                      <span className="w-7 h-7 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center shrink-0 shadow-sm">
                         <Check className="w-4 h-4" />
                       </span>
                     )}
@@ -658,8 +723,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowThemePicker(false)}
-              className="w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 cursor-pointer"
+              onClick={() => {
+                soundFX.tap(settings.soundEnabled);
+                setShowThemePicker(false);
+              }}
+              className="btn-arcade w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer shrink-0"
             >
               {isEn ? 'Apply Theme' : 'اعتماد التصميم'}
             </button>

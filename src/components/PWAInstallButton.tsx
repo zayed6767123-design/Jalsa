@@ -3,14 +3,18 @@ import { Download, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { AppLanguage } from '../types/game';
 
+import { soundFX } from '../utils/sound';
+
 interface PWAInstallButtonProps {
   variant?: 'compact' | 'full' | 'banner';
   language?: AppLanguage;
+  soundEnabled?: boolean;
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   variant = 'compact',
   language = 'ar',
+  soundEnabled = true,
 }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
@@ -23,6 +27,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   }
 
   const handleInstallClick = async () => {
+    soundFX.tap(soundEnabled);
     if (isInstallable) {
       await install();
       return;
@@ -51,7 +56,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           </h3>
           <button
             type="button"
-            onClick={() => setShowGuide(false)}
+            onClick={() => {
+              soundFX.tap(soundEnabled);
+              setShowGuide(false);
+            }}
             className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
             aria-label={isEn ? 'Close' : 'إغلاق'}
           >
@@ -135,7 +143,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
         <button
           type="button"
-          onClick={() => setShowGuide(false)}
+          onClick={() => {
+            soundFX.tap(soundEnabled);
+            setShowGuide(false);
+          }}
           className="mt-5 w-full min-h-[46px] rounded-2xl bg-[var(--accent)] py-2.5 text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 cursor-pointer"
         >
           {isEn ? 'Got it' : 'فهمت'}

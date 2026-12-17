@@ -158,7 +158,10 @@ export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
       <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
-          onClick={onPlayAgain}
+          onClick={() => {
+            soundFX.tap(soundEnabled);
+            onPlayAgain();
+          }}
           className="btn-arcade min-h-[50px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
@@ -167,7 +170,10 @@ export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
 
         <button
           type="button"
-          onClick={onExitToGames}
+          onClick={() => {
+            soundFX.tap(soundEnabled);
+            onExitToGames();
+          }}
           className="btn-arcade-soft min-h-[50px] flex items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] px-4 text-sm font-extrabold text-[var(--text-main)] cursor-pointer"
         >
           <Home className="w-4 h-4" />

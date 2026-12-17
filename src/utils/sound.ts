@@ -1,4 +1,4 @@
-// Synthesized Web Audio API sound effects (100% offline)
+// Synthesized Web Audio API sound effects (100% offline, rich & crisp gain)
 
 let audioCtx: AudioContext | null = null;
 
@@ -21,9 +21,10 @@ function getCtx(): AudioContext | null {
 function playTone(
   freq: number,
   duration: number,
-  type: OscillatorType = 'sine',
-  volume = 0.14,
-  delay = 0
+  type: OscillatorType = 'triangle',
+  volume = 0.22,
+  delay = 0,
+  endFreq?: number
 ) {
   const ctx = getCtx();
   if (!ctx) return;
@@ -34,9 +35,12 @@ function playTone(
 
   osc.type = type;
   osc.frequency.setValueAtTime(freq, now);
+  if (endFreq && endFreq !== freq) {
+    osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+  }
 
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(gain);
@@ -47,74 +51,82 @@ function playTone(
 }
 
 export const soundFX = {
+  // Crisp, premium tactile arcade pop on every button press
   tap(enabled: boolean) {
     if (!enabled) return;
-    playTone(540, 0.055, 'triangle', 0.07);
+    playTone(460, 0.045, 'triangle', 0.17, 0, 620);
+    playTone(920, 0.04, 'sine', 0.09, 0.01);
   },
   cardDeal(enabled: boolean) {
     if (!enabled) return;
-    playTone(280, 0.05, 'sine', 0.06, 0);
-    playTone(460, 0.06, 'triangle', 0.07, 0.03);
+    playTone(260, 0.055, 'triangle', 0.16, 0, 420);
+    playTone(540, 0.07, 'sine', 0.14, 0.032, 680);
   },
   flip(enabled: boolean) {
     if (!enabled) return;
-    playTone(320, 0.07, 'sine', 0.08, 0);
-    playTone(580, 0.08, 'triangle', 0.09, 0.045);
+    playTone(300, 0.07, 'triangle', 0.16, 0, 480);
+    playTone(640, 0.09, 'sine', 0.15, 0.045, 760);
   },
   stamp(enabled: boolean) {
     if (!enabled) return;
-    playTone(210, 0.06, 'square', 0.055, 0);
-    playTone(420, 0.08, 'triangle', 0.09, 0.035);
+    playTone(190, 0.065, 'triangle', 0.22, 0, 130);
+    playTone(520, 0.085, 'triangle', 0.16, 0.03);
   },
   countdown(enabled: boolean, go = false) {
     if (!enabled) return;
     if (go) {
-      playTone(659.25, 0.1, 'triangle', 0.12, 0);
-      playTone(880, 0.22, 'triangle', 0.14, 0.07);
+      playTone(659.25, 0.11, 'triangle', 0.21, 0);
+      playTone(987.77, 0.24, 'triangle', 0.24, 0.075);
+      playTone(1318.5, 0.18, 'sine', 0.12, 0.08);
     } else {
-      playTone(493.88, 0.11, 'sine', 0.09);
+      playTone(523.25, 0.11, 'triangle', 0.18, 0);
+      playTone(783.99, 0.08, 'sine', 0.09, 0.01);
     }
   },
   drumroll(enabled: boolean) {
     if (!enabled) return;
-    playTone(170, 0.06, 'triangle', 0.07, 0);
-    playTone(190, 0.06, 'triangle', 0.08, 0.09);
-    playTone(210, 0.06, 'triangle', 0.09, 0.18);
-    playTone(240, 0.07, 'triangle', 0.1, 0.27);
-    playTone(523.25, 0.26, 'triangle', 0.14, 0.37);
+    playTone(170, 0.07, 'triangle', 0.16, 0);
+    playTone(195, 0.07, 'triangle', 0.17, 0.085);
+    playTone(225, 0.07, 'triangle', 0.18, 0.17);
+    playTone(260, 0.08, 'triangle', 0.2, 0.255);
+    playTone(523.25, 0.28, 'triangle', 0.23, 0.35);
+    playTone(783.99, 0.24, 'sine', 0.14, 0.36);
   },
   reveal(enabled: boolean) {
     if (!enabled) return;
-    playTone(392, 0.11, 'triangle', 0.1, 0);
-    playTone(523.25, 0.14, 'triangle', 0.12, 0.08);
-    playTone(659.25, 0.24, 'triangle', 0.14, 0.17);
+    playTone(392, 0.12, 'triangle', 0.2, 0);
+    playTone(523.25, 0.14, 'triangle', 0.21, 0.08);
+    playTone(659.25, 0.26, 'triangle', 0.23, 0.16);
+    playTone(1046.5, 0.22, 'sine', 0.12, 0.18);
   },
   tick(enabled: boolean, urgent = false) {
     if (!enabled) return;
-    playTone(urgent ? 880 : 640, 0.065, 'sine', urgent ? 0.13 : 0.06);
+    playTone(urgent ? 940 : 680, 0.07, 'triangle', urgent ? 0.22 : 0.13);
   },
   success(enabled: boolean) {
     if (!enabled) return;
-    playTone(523.25, 0.13, 'triangle', 0.13, 0);
-    playTone(659.25, 0.15, 'triangle', 0.13, 0.09);
-    playTone(783.99, 0.22, 'triangle', 0.15, 0.18);
+    playTone(523.25, 0.13, 'triangle', 0.21, 0);
+    playTone(659.25, 0.15, 'triangle', 0.21, 0.085);
+    playTone(783.99, 0.24, 'triangle', 0.24, 0.17);
+    playTone(1046.5, 0.18, 'sine', 0.12, 0.19);
   },
   fanfare(enabled: boolean) {
     if (!enabled) return;
-    playTone(523.25, 0.11, 'triangle', 0.12, 0);
-    playTone(659.25, 0.11, 'triangle', 0.12, 0.08);
-    playTone(783.99, 0.12, 'triangle', 0.13, 0.16);
-    playTone(1046.5, 0.34, 'triangle', 0.16, 0.25);
+    playTone(523.25, 0.12, 'triangle', 0.21, 0);
+    playTone(659.25, 0.12, 'triangle', 0.21, 0.08);
+    playTone(783.99, 0.13, 'triangle', 0.22, 0.16);
+    playTone(1046.5, 0.36, 'triangle', 0.25, 0.25);
+    playTone(1318.5, 0.28, 'sine', 0.14, 0.26);
   },
   buzzer(enabled: boolean) {
     if (!enabled) return;
-    playTone(165, 0.18, 'sawtooth', 0.11, 0);
-    playTone(138, 0.28, 'sawtooth', 0.12, 0.15);
+    playTone(175, 0.18, 'sawtooth', 0.19, 0, 150);
+    playTone(140, 0.3, 'sawtooth', 0.21, 0.14, 115);
   },
   timeUp(enabled: boolean) {
     if (!enabled) return;
-    playTone(440, 0.2, 'triangle', 0.11, 0);
-    playTone(330, 0.3, 'triangle', 0.11, 0.2);
+    playTone(480, 0.2, 'triangle', 0.2, 0);
+    playTone(340, 0.32, 'triangle', 0.21, 0.19);
   },
 };
 

@@ -406,17 +406,17 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
                   setSelectedCategoryId(cat.id);
                   setStage('PLAYERS');
                 }}
-                className="btn-arcade-soft min-h-[78px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] p-3 text-start hover:border-[var(--accent)] cursor-pointer flex items-center gap-3"
+                className="btn-arcade-soft min-h-[104px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 text-start hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between gap-2.5"
               >
-                <CategoryIconBadge categoryId={cat.id} size="md" />
-                <div className="min-w-0 flex-1">
-                  <span className="block text-sm font-extrabold text-[var(--text-main)] truncate">
-                    {cat.name[lang]}
-                  </span>
-                  <span className="block text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+                <div className="w-full flex items-start justify-between gap-2">
+                  <CategoryIconBadge categoryId={cat.id} size="md" />
+                  <span className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums pt-0.5">
                     {isEn ? `${cat.words.length} topics` : `${cat.words.length} موضوع`}
                   </span>
                 </div>
+                <span className="block text-sm font-extrabold text-[var(--text-main)] leading-snug">
+                  {cat.name[lang]}
+                </span>
               </button>
             ))}
           </div>
