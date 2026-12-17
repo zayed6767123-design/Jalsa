@@ -45,16 +45,16 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
           <button
             type="button"
             onClick={() => {
+              soundFX.tap(soundEnabled);
               if (!confirmReset) {
                 setConfirmReset(true);
                 window.setTimeout(() => setConfirmReset(false), 3500);
                 return;
               }
-              soundFX.tap(soundEnabled);
               onResetScores();
               setConfirmReset(false);
             }}
-            className={`btn-arcade-soft min-h-[40px] flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`btn-arcade-soft min-h-[38px] flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
               confirmReset
                 ? 'border-red-600 bg-red-600 text-white'
                 : 'border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-main)]'
@@ -83,7 +83,10 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
           </p>
           <button
             type="button"
-            onClick={onGoToGames}
+            onClick={() => {
+              soundFX.tap(soundEnabled);
+              onGoToGames();
+            }}
             className="btn-arcade min-h-[48px] inline-flex items-center justify-center rounded-2xl bg-[var(--accent)] px-6 text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
           >
             {isEn ? 'Choose a Game' : 'اختر لعبة وابدأ'}
@@ -122,11 +125,11 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
               return (
                 <div
                   key={player.id}
-                  className="px-4 py-3 flex items-center justify-between gap-3"
+                  className="px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                     <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-extrabold tabular-nums shrink-0 ${
+                      className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center text-xs font-extrabold tabular-nums shrink-0 ${
                         isFirst
                           ? 'bg-[var(--secondary)] text-white'
                           : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'
@@ -136,7 +139,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                     </div>
 
                     <span
-                      className="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold text-white shrink-0"
+                      className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center text-xs font-bold text-white shrink-0"
                       style={{
                         backgroundColor:
                           player.accent || PLAYER_ACCENTS[index % PLAYER_ACCENTS.length],
@@ -145,12 +148,12 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                       {player.name.slice(0, 1).toUpperCase()}
                     </span>
 
-                    <p className="text-sm font-bold text-[var(--text-main)] truncate">
+                    <p className="text-xs sm:text-sm font-bold text-[var(--text-main)] truncate">
                       {player.name}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -158,12 +161,12 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                         onUpdateScore(player.id, -5);
                       }}
                       aria-label={isEn ? `Subtract 5 points from ${player.name}` : `إنقاص 5 نقاط من ${player.name}`}
-                      className="btn-arcade-soft min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                      className="btn-arcade-soft min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] flex items-center justify-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
 
-                    <span className="min-w-[38px] text-center text-sm font-extrabold text-[var(--accent)] tabular-nums">
+                    <span className="min-w-[32px] sm:min-w-[38px] text-center text-xs sm:text-sm font-extrabold text-[var(--accent)] tabular-nums">
                       {player.score}
                     </span>
 
@@ -174,7 +177,7 @@ export const ScoreboardView: React.FC<ScoreboardViewProps> = ({
                         onUpdateScore(player.id, 5);
                       }}
                       aria-label={isEn ? `Add 5 points to ${player.name}` : `إضافة 5 نقاط لـ ${player.name}`}
-                      className="btn-arcade-soft min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer"
+                      className="btn-arcade-soft min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] flex items-center justify-center rounded-xl border border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent)] cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>

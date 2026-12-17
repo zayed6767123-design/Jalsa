@@ -257,7 +257,7 @@ export default function App() {
         className="sticky top-0 z-30 h-14 backdrop-blur-md border-b border-[var(--border-card)]"
         style={{ backgroundColor: 'var(--bg-header)' }}
       >
-        <div className="max-w-4xl mx-auto h-full px-4 flex items-center justify-between gap-3">
+        <div className="max-w-4xl mx-auto h-full px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => switchTab('home')}
@@ -296,15 +296,17 @@ export default function App() {
             </button>
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <PWAInstallButton variant="compact" language={lang} soundEnabled={settings.soundEnabled} />
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <div className="hidden sm:block">
+              <PWAInstallButton variant="compact" language={lang} soundEnabled={settings.soundEnabled} />
+            </div>
 
             {/* Quick 1-tap AR / EN toggle */}
             <button
               type="button"
               onClick={toggleLanguage}
               aria-label={isEn ? 'التبديل إلى العربية' : 'Switch to English'}
-              className="btn-arcade-soft min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-2 text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+              className="btn-arcade-soft min-h-[36px] min-w-[36px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-1.5 sm:px-2 text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer shrink-0"
             >
               {isEn ? 'ع' : 'EN'}
             </button>
@@ -318,7 +320,7 @@ export default function App() {
               }}
               aria-label={isEn ? 'How to play all games' : 'شرح الألعاب بالتفصيل'}
               title={isEn ? 'How to play' : 'شرح الألعاب'}
-              className="btn-arcade-soft min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--border-card)] bg-[var(--accent-soft)] px-2.5 text-xs font-extrabold text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+              className="btn-arcade-soft min-h-[36px] min-w-[36px] sm:min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--border-card)] bg-[var(--accent-soft)] px-2 sm:px-2.5 text-xs font-extrabold text-[var(--accent)] hover:border-[var(--accent)] cursor-pointer shrink-0"
             >
               <BookOpen className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">{isEn ? 'Guide' : 'الشرح'}</span>
@@ -332,9 +334,9 @@ export default function App() {
                 setShowSnapModal(true);
               }}
               aria-label={isEn ? 'Game ideas via Snapchat' : 'اقتراحات الألعاب عبر سناب شات'}
-              className="btn-arcade-soft min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-[#FFFC00] border-2 border-black/15 text-[#11131A] hover:bg-[#F3F000] cursor-pointer shrink-0"
+              className="btn-arcade-soft min-h-[36px] min-w-[36px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-xl bg-[#FFFC00] border-2 border-black/15 text-[#11131A] hover:bg-[#F3F000] cursor-pointer shrink-0"
             >
-              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="currentColor" aria-hidden="true">
+              <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 sm:w-5 sm:h-5" fill="currentColor" aria-hidden="true">
                 <path d="M12.166 2c2.596 0 4.654 1.662 4.97 4.49.112.99.048 2.092-.014 2.917-.012.164.087.318.248.359.354.09.751.01 1.091-.158.245-.12.536-.082.717.122.248.28.18.71-.14.922-.476.314-1.08.532-1.456.83-.217.173-.253.478-.093.704.745 1.051 1.773 1.98 3.047 2.416.365.125.575.505.456.872-.166.512-.81.797-1.49.946-.471.104-.844.364-.958.823-.091.367-.372.642-.747.694-.774.107-1.466.332-2.093.777-.78.554-1.693 1.055-3.443 1.055s-2.663-.5-3.443-1.055c-.627-.445-1.319-.67-2.093-.777-.375-.052-.656-.327-.747-.694-.114-.459-.487-.719-.958-.823-.68-.149-1.324-.434-1.49-.946-.119-.367.091-.747.456-.872 1.274-.436 2.302-1.365 3.047-2.416.16-.226.124-.531-.093-.704-.376-.298-.98-.516-1.456-.83-.32-.212-.388-.642-.14-.922.181-.204.472-.242.717-.122.34.168.737.248 1.091.158.161-.041.26-.195.248-.359-.062-.825-.126-1.927-.014-2.917C7.512 3.662 9.57 2 12.166 2Z" />
               </svg>
             </button>
@@ -343,7 +345,7 @@ export default function App() {
               type="button"
               onClick={() => switchTab('scoreboard')}
               aria-label={isEn ? 'Players & Scores' : 'اللاعبون والنقاط'}
-              className="btn-arcade-soft min-h-[38px] flex items-center gap-1.5 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--text-main)] cursor-pointer whitespace-nowrap"
+              className="btn-arcade-soft min-h-[36px] sm:min-h-[38px] flex items-center gap-1 sm:gap-1.5 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-2 sm:px-2.5 py-1.5 text-xs font-extrabold text-[var(--text-main)] cursor-pointer whitespace-nowrap"
             >
               <Users className="w-3.5 h-3.5 text-[var(--accent)]" />
               <span className="tabular-nums">{players.length}</span>
@@ -353,7 +355,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-4 pt-4 pb-24 md:pb-10">
+      <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-4 pb-24 md:pb-10">
         {activeTab === 'home' && activeGame && renderActiveGame()}
 
         {activeTab === 'home' && !activeGame && (
@@ -374,17 +376,17 @@ export default function App() {
             {/* Prominent Install Banner on Website (auto-hidden when installed as PWA) */}
             <PWAInstallButton variant="banner" language={lang} soundEnabled={settings.soundEnabled} />
 
-            {/* Tactile 3D Party Game Cards (2x2 Balanced Grid) */}
-            <div className="grid grid-cols-2 gap-3.5">
+            {/* Tactile 3D Party Game Cards (Spacious 1-col on small phones, 2x2 on tablet/desktop) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
               {/* Featured 3D Hero Card: برا السالفة / Out of the Loop */}
               <button
                 type="button"
                 onClick={() => openGame('bara-alsalfa')}
-                className="btn-arcade col-span-2 sm:col-span-1 text-start rounded-3xl bg-[var(--accent)] p-5 text-[var(--accent-fg)] cursor-pointer flex flex-col justify-between min-h-[196px] relative overflow-hidden"
+                className="btn-arcade text-start rounded-3xl bg-[var(--accent)] p-4 sm:p-5 text-[var(--accent-fg)] cursor-pointer flex flex-col justify-between min-h-[150px] sm:min-h-[196px] relative overflow-hidden"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="rounded-2xl bg-black/15 p-1.5 backdrop-blur-xs">
-                    <BaraAlSalfa3DArt className="w-13 h-13" />
+                    <BaraAlSalfa3DArt className="w-12 h-12 sm:w-13 sm:h-13" />
                   </div>
                   <span className="rounded-xl bg-black/20 px-2.5 py-1 text-[11px] font-extrabold">
                     {isEn ? '3+ Players' : '3+ لاعبين'}
@@ -392,7 +394,7 @@ export default function App() {
                 </div>
 
                 <div className="space-y-1 mt-3">
-                  <h2 className="font-display-ar text-xl font-extrabold">
+                  <h2 className="font-display-ar text-lg sm:text-xl font-extrabold">
                     {isEn ? 'Out of the Loop' : 'برا السالفة'}
                   </h2>
                   <p className="text-xs opacity-90 leading-relaxed">
@@ -402,7 +404,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="pt-3 mt-3 border-t border-current/20 flex items-center justify-between text-xs font-extrabold">
+                <div className="pt-2.5 sm:pt-3 mt-2.5 sm:mt-3 border-t border-current/20 flex items-center justify-between text-xs font-extrabold">
                   <span>
                     {isEn
                       ? `${BARA_ALSALFA_CATEGORIES.length} categories`
@@ -419,11 +421,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openGame('mafia')}
-                className="game-surface btn-arcade-soft col-span-2 sm:col-span-1 text-start rounded-3xl border-2 border-[var(--secondary)]/45 bg-[var(--bg-card)] p-5 hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between min-h-[196px]"
+                className="game-surface btn-arcade-soft text-start rounded-3xl border-2 border-[var(--secondary)]/45 bg-[var(--bg-card)] p-4 sm:p-5 hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between min-h-[150px] sm:min-h-[196px]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="rounded-2xl bg-[var(--secondary-soft)] p-1.5">
-                    <Mafia3DArt className="w-13 h-13" />
+                    <Mafia3DArt className="w-12 h-12 sm:w-13 sm:h-13" />
                   </div>
                   <span className="rounded-xl bg-[var(--secondary)] text-white px-2.5 py-1 text-[11px] font-extrabold tabular-nums">
                     {isEn ? '3–14 Players' : '3–14 لاعب'}
@@ -431,7 +433,7 @@ export default function App() {
                 </div>
 
                 <div className="space-y-1 mt-3">
-                  <h2 className="font-display-ar text-xl font-extrabold text-[var(--text-main)]">
+                  <h2 className="font-display-ar text-lg sm:text-xl font-extrabold text-[var(--text-main)]">
                     {isEn ? 'Mafia' : 'المافيا'}
                   </h2>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
@@ -441,7 +443,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="pt-3 mt-3 border-t border-[var(--border-card)] flex items-center justify-between text-xs font-extrabold text-[var(--accent)]">
+                <div className="pt-2.5 sm:pt-3 mt-2.5 sm:mt-3 border-t border-[var(--border-card)] flex items-center justify-between text-xs font-extrabold text-[var(--accent)]">
                   <span>{isEn ? 'Judge Mode' : 'بقيادة الحكم'}</span>
                   <span className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1">
                     <Play className="w-3 h-3 fill-current" />
@@ -454,11 +456,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openGame('secret-word')}
-                className="game-surface btn-arcade-soft text-start rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between min-h-[196px]"
+                className="game-surface btn-arcade-soft text-start rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between min-h-[144px] sm:min-h-[196px]"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="rounded-2xl bg-[var(--secondary-soft)] p-1">
-                    <SecretWord3DArt className="w-12 h-12" />
+                  <div className="rounded-2xl bg-[var(--secondary-soft)] p-1.5">
+                    <SecretWord3DArt className="w-11 h-11 sm:w-12 sm:h-12" />
                   </div>
                   <span className="rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-card)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--text-muted)] tabular-nums">
                     {settings.secretWordSeconds} {isEn ? 's' : 'ث'}
@@ -478,7 +480,7 @@ export default function App() {
 
                 <div className="pt-2.5 mt-2 border-t border-[var(--border-card)] flex items-center justify-between text-xs font-extrabold text-[var(--accent)]">
                   <span>{isEn ? '2+ Players' : '2+ لاعبين'}</span>
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1">
                     <Play className="w-3 h-3 fill-current" />
                     <span>{isEn ? 'Play' : 'العب'}</span>
                   </span>
@@ -489,11 +491,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openGame('charades')}
-                className="game-surface btn-arcade-soft text-start rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between min-h-[196px]"
+                className="game-surface btn-arcade-soft text-start rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between min-h-[144px] sm:min-h-[196px]"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="rounded-2xl bg-[var(--accent-soft)] p-1">
-                    <Charades3DArt className="w-12 h-12" />
+                  <div className="rounded-2xl bg-[var(--accent-soft)] p-1.5">
+                    <Charades3DArt className="w-11 h-11 sm:w-12 sm:h-12" />
                   </div>
                   <span className="rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-card)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--text-muted)] tabular-nums">
                     {settings.charadesSeconds} {isEn ? 's' : 'ث'}
@@ -513,7 +515,7 @@ export default function App() {
 
                 <div className="pt-2.5 mt-2 border-t border-[var(--border-card)] flex items-center justify-between text-xs font-extrabold text-[var(--accent)]">
                   <span>{isEn ? '2+ Players' : '2+ لاعبين'}</span>
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1">
                     <Play className="w-3 h-3 fill-current" />
                     <span>{isEn ? 'Play' : 'العب'}</span>
                   </span>

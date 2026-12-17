@@ -117,7 +117,7 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
         </div>
 
         {/* Game Switcher Tabs */}
-        <div className="px-4 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border-card)] grid grid-cols-4 gap-1.5 shrink-0">
+        <div className="px-3 sm:px-4 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border-card)] grid grid-cols-2 sm:grid-cols-4 gap-1.5 shrink-0">
           {tabs.map((tab) => {
             const active = selectedTab === tab.id;
             return (
@@ -125,7 +125,7 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => handleTab(tab.id)}
-                className={`min-h-[42px] rounded-xl px-1.5 py-1.5 text-[11px] font-extrabold transition-all cursor-pointer flex items-center justify-center whitespace-nowrap ${
+                className={`min-h-[38px] sm:min-h-[42px] rounded-xl px-2 py-1.5 text-xs font-extrabold transition-all cursor-pointer flex items-center justify-center whitespace-nowrap ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
                     : 'bg-[var(--bg-card)] text-[var(--text-muted)] border border-[var(--border-card)] hover:text-[var(--text-main)]'
@@ -138,7 +138,7 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
         </div>
 
         {/* Scrollable Game Explanation */}
-        <div className="p-5 overflow-y-auto space-y-4 text-start">
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-start">
           {selectedTab === 'bara-alsalfa' && (
             <>
               <div className="rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/25 p-4 flex items-center gap-3.5">
@@ -349,7 +349,7 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                 <h4 className="text-xs font-extrabold text-[var(--text-muted)]">
                   {isEn ? 'Roles in This Game' : 'أدوار اللعبة'}
                 </h4>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <RoleExplainerCard
                     role="mafia"
                     title={isEn ? 'Mafia' : 'المافيا'}

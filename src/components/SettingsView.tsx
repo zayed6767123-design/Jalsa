@@ -156,9 +156,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         className="w-full text-start rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 flex items-center justify-between gap-3 shadow-sm hover:border-[var(--accent)] transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-12 h-11 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="w-13 h-11 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0 overflow-hidden">
             {activeTheme.category === 'countries' ? (
-              <ThemeEmblem themeId={activeTheme.id} className="w-10 h-7" />
+              <ThemeEmblem themeId={activeTheme.id} className="w-11 h-7.5" />
             ) : (
               <Palette className="w-5 h-5 text-[var(--accent)]" />
             )}
@@ -598,7 +598,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-[var(--bg-card)] border-2 border-[var(--border-card)] p-5 shadow-2xl space-y-4 max-h-[86dvh] flex flex-col"
+            className="w-full max-w-md rounded-3xl bg-[var(--bg-card)] border-2 border-[var(--border-card)] p-4 sm:p-5 shadow-2xl space-y-3.5 sm:space-y-4 max-h-[86dvh] flex flex-col backdrop-blur-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 shrink-0">
@@ -633,13 +633,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   soundFX.tap(settings.soundEnabled);
                   setThemeTab('colors');
                 }}
-                className={`min-h-[42px] rounded-xl flex items-center justify-center gap-2 text-xs font-extrabold transition-all cursor-pointer ${
+                className={`min-h-[40px] rounded-xl flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all cursor-pointer ${
                   themeTab === 'colors'
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
-                <Palette className="w-4 h-4" />
+                <Palette className="w-4 h-4 shrink-0" />
                 <span>{isEn ? 'Colors (7)' : 'ألوان (7)'}</span>
               </button>
               <button
@@ -648,18 +648,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   soundFX.tap(settings.soundEnabled);
                   setThemeTab('countries');
                 }}
-                className={`min-h-[42px] rounded-xl flex items-center justify-center gap-2 text-xs font-extrabold transition-all cursor-pointer ${
+                className={`min-h-[40px] rounded-xl flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all cursor-pointer ${
                   themeTab === 'countries'
                     ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                 }`}
               >
-                <Flag className="w-4 h-4" />
+                <Flag className="w-4 h-4 shrink-0" />
                 <span>{isEn ? 'Arab Countries (22)' : 'الدول العربية (22)'}</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 overflow-y-auto pr-0.5 flex-1">
+            <div className="grid grid-cols-1 gap-2 overflow-y-auto pr-0.5 flex-1">
               {APP_THEMES.filter((t) => t.category === themeTab).map((theme) => {
                 const isSelected = theme.id === activeTheme.id;
                 const isCountry = theme.category === 'countries';
@@ -672,7 +672,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       soundFX.success(settings.soundEnabled);
                       onUpdateSettings({ themeId: theme.id });
                     }}
-                    className={`w-full min-h-[64px] rounded-2xl border-2 p-3 flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                    className={`w-full min-h-[62px] rounded-2xl border-2 p-2.5 sm:p-3 flex items-center justify-between gap-3 transition-all cursor-pointer ${
                       isSelected
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                         : 'border-[var(--border-card)] bg-[var(--bg-subtle)] hover:border-[var(--accent)]'
@@ -680,8 +680,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       {isCountry ? (
-                        <div className="w-13 h-10 rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] flex items-center justify-center shrink-0 shadow-sm overflow-hidden">
-                          <ThemeEmblem themeId={theme.id} className="w-12 h-8" />
+                        <div className="w-16 h-11 rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] flex items-center justify-center shrink-0 shadow-md overflow-hidden p-0.5">
+                          <ThemeEmblem themeId={theme.id} className="w-full h-full" />
                         </div>
                       ) : (
                         <div

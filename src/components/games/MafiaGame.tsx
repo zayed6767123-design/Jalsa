@@ -565,7 +565,7 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
           </div>
 
           {/* Active Players Management (3 to 14 active players) */}
-          <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-5 space-y-4">
+          <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
@@ -670,14 +670,14 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
               </div>
             )}
 
-            {/* Live Role Distribution Strip (Zero-pill clean inline display) */}
+            {/* Live Role Distribution Strip (Responsive 2x2 mobile, 4-col desktop) */}
             <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] p-3 text-start space-y-2">
               <p className="text-[11px] font-extrabold text-[var(--text-muted)]">
                 {isEn
                   ? `Role Balance (${Math.max(3, activeCount)} active players)`
                   : `توزيع الأدوار (${Math.max(3, activeCount)} لاعبين مشاركين)`}
               </p>
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                 {(['mafia', 'doctor', 'sheikh', 'citizen'] as Role[]).map((r) => (
                   <div
                     key={r}
