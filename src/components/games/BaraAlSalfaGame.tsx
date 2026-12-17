@@ -28,6 +28,8 @@ import { SpeakButton } from '../SpeakButton';
 interface BaraAlSalfaGameProps {
   players: Player[];
   settings: AppSettings;
+  isVisible?: boolean;
+  onActiveSessionChange?: (active: boolean) => void;
   onAddPlayer: (name: string) => void;
   onRemovePlayer: (id: string) => void;
   onAwardPoint: (playerId: string, amount: number) => void;
@@ -65,6 +67,8 @@ function shuffleArray<T>(items: T[]): T[] {
 export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
   players,
   settings,
+  isVisible = true,
+  onActiveSessionChange,
   onAddPlayer,
   onRemovePlayer,
   onAwardPoint,
@@ -98,6 +102,16 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
 
   const selectedCategory =
     BARA_ALSALFA_CATEGORIES.find((c) => c.id === selectedCategoryId) || BARA_ALSALFA_CATEGORIES[0];
+
+  useEffect(() => {
+    onActiveSessionChange?.(stage !== 'CATEGORY' && stage !== 'RESULTS');
+  }, [stage, onActiveSessionChange]);
+
+  useEffect(() => {
+    if (!isVisible) {
+      stopSpeech();
+    }
+  }, [isVisible]);
 
   const questionPairs = useMemo(() => {
     if (players.length < 2) return [];

@@ -16,6 +16,8 @@ import { SpeakButton } from '../SpeakButton';
 interface CharadesGameProps {
   players: Player[];
   settings: AppSettings;
+  isVisible?: boolean;
+  onActiveSessionChange?: (active: boolean) => void;
   onAddPlayer: (name: string) => void;
   onRemovePlayer: (id: string) => void;
   onAwardPoint: (playerId: string, amount?: number) => void;
@@ -67,6 +69,8 @@ function getDifficultyLabel(difficulty: CharadesDifficulty, lang: AppLanguage): 
 export const CharadesGame: React.FC<CharadesGameProps> = ({
   players,
   settings,
+  isVisible = true,
+  onActiveSessionChange,
   onAddPlayer,
   onRemovePlayer,
   onAwardPoint,
@@ -140,13 +144,21 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
   const starCount = getDifficultyStars(currentItem.difficulty);
 
   useEffect(() => {
+    onActiveSessionChange?.(stage !== 'CATEGORY' && stage !== 'RESULTS');
+  }, [stage, onActiveSessionChange]);
+
+  useEffect(() => {
+    if (!isVisible) {
+      stopSpeech();
+      return;
+    }
     if (stage === 'PLAYING' && settings.autoSpeak) {
       speakText(currentPrompt, undefined, { language: lang });
     }
     return () => {
       stopSpeech();
     };
-  }, [stage, currentPrompt, settings.autoSpeak, lang]);
+  }, [stage, isVisible, currentPrompt, settings.autoSpeak, lang]);
 
   const startSession = () => {
     soundFX.cardDeal(settings.soundEnabled);
@@ -353,6 +365,7 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
           language={lang}
           soundEnabled={settings.soundEnabled}
           vibrationEnabled={settings.vibrationEnabled}
+          paused={!isVisible}
           title={
             currentPlayer
               ? isEn
@@ -425,6 +438,7 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
           <CircularTimer
             duration={settings.charadesSeconds}
             autoStart={true}
+            externalPaused={!isVisible}
             soundEnabled={settings.soundEnabled}
             vibrationEnabled={settings.vibrationEnabled}
             language={lang}

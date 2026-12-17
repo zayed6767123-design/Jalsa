@@ -1,15 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
-  Check,
-  Copy,
-  ExternalLink,
   Gamepad2,
   Play,
   Settings,
   Trophy,
   Users,
-  X,
 } from 'lucide-react';
 import { BARA_ALSALFA_CATEGORIES, PLAYER_ACCENTS } from './data/gameData';
 import { getThemeById } from './data/themes';
@@ -76,9 +72,9 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [activeGame, setActiveGame] = useState<GameId | null>(null);
-  const [showSnapModal, setShowSnapModal] = useState(false);
+  const [openedGames, setOpenedGames] = useState<Partial<Record<GameId, boolean>>>({});
+  const [activeSessionMap, setActiveSessionMap] = useState<Partial<Record<GameId, boolean>>>({});
   const [showGuideModal, setShowGuideModal] = useState(false);
-  const [copiedSnap, setCopiedSnap] = useState(false);
   const [showLaunchPrompt, setShowLaunchPrompt] = useState<boolean>(() => {
     if (detectStandaloneMode()) return false;
     try {
@@ -131,22 +127,6 @@ export default function App() {
     });
   }, [settings.voiceURI, settings.voiceRate, lang]);
 
-  const handleCopySnap = async () => {
-    soundFX.success(settings.soundEnabled);
-    try {
-      await navigator.clipboard.writeText('t67i9l');
-    } catch {
-      const el = document.createElement('textarea');
-      el.value = 't67i9l';
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand('copy');
-      document.body.removeChild(el);
-    }
-    setCopiedSnap(true);
-    window.setTimeout(() => setCopiedSnap(false), 2500);
-  };
-
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.players, JSON.stringify(players));
@@ -193,6 +173,8 @@ export default function App() {
     setPlayers([]);
     setSettings((prev) => ({ ...DEFAULT_SETTINGS, language: prev.language }));
     setActiveGame(null);
+    setOpenedGames({});
+    setActiveSessionMap({});
   };
 
   const switchTab = (tab: TabId) => {
@@ -203,9 +185,31 @@ export default function App() {
 
   const openGame = (id: GameId) => {
     soundFX.tap(settings.soundEnabled);
+    setOpenedGames((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
     setActiveGame(id);
     setActiveTab('home');
   };
+
+  const updateSessionState = useCallback((id: GameId, active: boolean) => {
+    setActiveSessionMap((prev) => (prev[id] === active ? prev : { ...prev, [id]: active }));
+  }, []);
+
+  const onBaraSessionChange = useCallback(
+    (active: boolean) => updateSessionState('bara-alsalfa', active),
+    [updateSessionState]
+  );
+  const onSecretWordSessionChange = useCallback(
+    (active: boolean) => updateSessionState('secret-word', active),
+    [updateSessionState]
+  );
+  const onCharadesSessionChange = useCallback(
+    (active: boolean) => updateSessionState('charades', active),
+    [updateSessionState]
+  );
+  const onMafiaSessionChange = useCallback(
+    (active: boolean) => updateSessionState('mafia', active),
+    [updateSessionState]
+  );
 
   const toggleLanguage = () => {
     soundFX.tap(settings.soundEnabled);
@@ -216,59 +220,8 @@ export default function App() {
   const topPlayer =
     players.length > 0 ? [...players].sort((a, b) => b.score - a.score)[0] : null;
 
-  const renderActiveGame = () => {
-    switch (activeGame) {
-      case 'bara-alsalfa':
-        return (
-          <BaraAlSalfaGame
-            players={players}
-            settings={settings}
-            onAddPlayer={handleAddPlayer}
-            onRemovePlayer={handleRemovePlayer}
-            onAwardPoint={handleAwardPoint}
-            onBack={() => setActiveGame(null)}
-          />
-        );
-      case 'secret-word':
-        return (
-          <SecretWordGame
-            players={players}
-            settings={settings}
-            onAddPlayer={handleAddPlayer}
-            onRemovePlayer={handleRemovePlayer}
-            onAwardPoint={handleAwardPoint}
-            onBack={() => setActiveGame(null)}
-          />
-        );
-      case 'charades':
-        return (
-          <CharadesGame
-            players={players}
-            settings={settings}
-            onAddPlayer={handleAddPlayer}
-            onRemovePlayer={handleRemovePlayer}
-            onAwardPoint={handleAwardPoint}
-            onBack={() => setActiveGame(null)}
-          />
-        );
-      case 'mafia':
-        return (
-          <MafiaGame
-            players={players}
-            settings={settings}
-            onAddPlayer={handleAddPlayer}
-            onRemovePlayer={handleRemovePlayer}
-            onAwardPoint={handleAwardPoint}
-            onBack={() => setActiveGame(null)}
-          />
-        );
-      default:
-        return null;
-    }
-  };
-
   return (
-    <div className="min-h-dvh text-[var(--text-main)] flex flex-col relative">
+    <div className="min-h-dvh text-[var(--text-main)] flex flex-col relative overflow-x-clip">
       <CountryBackdrop themeId={settings.themeId} />
 
       {/* Compact Sticky Top App Bar */}
@@ -330,7 +283,7 @@ export default function App() {
               {isEn ? 'ع' : 'EN'}
             </button>
 
-            {/* How to Play Guide button right beside Snapchat */}
+            {/* How to Play Guide button */}
             <button
               type="button"
               onClick={() => {
@@ -345,20 +298,6 @@ export default function App() {
               <span className="hidden sm:inline">{isEn ? 'Guide' : 'الشرح'}</span>
             </button>
 
-            {/* Snapchat primary button beside Guide */}
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.tap(settings.soundEnabled);
-                setShowSnapModal(true);
-              }}
-              aria-label={isEn ? 'Game ideas via Snapchat' : 'اقتراحات الألعاب عبر سناب شات'}
-              className="btn-arcade-soft min-h-[36px] min-w-[36px] sm:min-h-[38px] sm:min-w-[38px] flex items-center justify-center rounded-xl bg-[#FFFC00] border-2 border-black/15 text-[#11131A] hover:bg-[#F3F000] cursor-pointer shrink-0"
-            >
-              <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 sm:w-5 sm:h-5" fill="currentColor" aria-hidden="true">
-                <path d="M12.166 2c2.596 0 4.654 1.662 4.97 4.49.112.99.048 2.092-.014 2.917-.012.164.087.318.248.359.354.09.751.01 1.091-.158.245-.12.536-.082.717.122.248.28.18.71-.14.922-.476.314-1.08.532-1.456.83-.217.173-.253.478-.093.704.745 1.051 1.773 1.98 3.047 2.416.365.125.575.505.456.872-.166.512-.81.797-1.49.946-.471.104-.844.364-.958.823-.091.367-.372.642-.747.694-.774.107-1.466.332-2.093.777-.78.554-1.693 1.055-3.443 1.055s-2.663-.5-3.443-1.055c-.627-.445-1.319-.67-2.093-.777-.375-.052-.656-.327-.747-.694-.114-.459-.487-.719-.958-.823-.68-.149-1.324-.434-1.49-.946-.119-.367.091-.747.456-.872 1.274-.436 2.302-1.365 3.047-2.416.16-.226.124-.531-.093-.704-.376-.298-.98-.516-1.456-.83-.32-.212-.388-.642-.14-.922.181-.204.472-.242.717-.122.34.168.737.248 1.091.158.161-.041.26-.195.248-.359-.062-.825-.126-1.927-.014-2.917C7.512 3.662 9.57 2 12.166 2Z" />
-              </svg>
-            </button>
 
             <button
               type="button"
@@ -375,7 +314,62 @@ export default function App() {
 
       {/* Main Content */}
       <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-4 pb-24 md:pb-10">
-        {activeTab === 'home' && activeGame && renderActiveGame()}
+        {openedGames['bara-alsalfa'] && (
+          <div className={activeTab === 'home' && activeGame === 'bara-alsalfa' ? 'block' : 'hidden'}>
+            <BaraAlSalfaGame
+              players={players}
+              settings={settings}
+              isVisible={activeTab === 'home' && activeGame === 'bara-alsalfa'}
+              onAddPlayer={handleAddPlayer}
+              onRemovePlayer={handleRemovePlayer}
+              onAwardPoint={handleAwardPoint}
+              onBack={() => setActiveGame(null)}
+              onActiveSessionChange={onBaraSessionChange}
+            />
+          </div>
+        )}
+        {openedGames['secret-word'] && (
+          <div className={activeTab === 'home' && activeGame === 'secret-word' ? 'block' : 'hidden'}>
+            <SecretWordGame
+              players={players}
+              settings={settings}
+              isVisible={activeTab === 'home' && activeGame === 'secret-word'}
+              onAddPlayer={handleAddPlayer}
+              onRemovePlayer={handleRemovePlayer}
+              onAwardPoint={handleAwardPoint}
+              onBack={() => setActiveGame(null)}
+              onActiveSessionChange={onSecretWordSessionChange}
+            />
+          </div>
+        )}
+        {openedGames.charades && (
+          <div className={activeTab === 'home' && activeGame === 'charades' ? 'block' : 'hidden'}>
+            <CharadesGame
+              players={players}
+              settings={settings}
+              isVisible={activeTab === 'home' && activeGame === 'charades'}
+              onAddPlayer={handleAddPlayer}
+              onRemovePlayer={handleRemovePlayer}
+              onAwardPoint={handleAwardPoint}
+              onBack={() => setActiveGame(null)}
+              onActiveSessionChange={onCharadesSessionChange}
+            />
+          </div>
+        )}
+        {openedGames.mafia && (
+          <div className={activeTab === 'home' && activeGame === 'mafia' ? 'block' : 'hidden'}>
+            <MafiaGame
+              players={players}
+              settings={settings}
+              isVisible={activeTab === 'home' && activeGame === 'mafia'}
+              onAddPlayer={handleAddPlayer}
+              onRemovePlayer={handleRemovePlayer}
+              onAwardPoint={handleAwardPoint}
+              onBack={() => setActiveGame(null)}
+              onActiveSessionChange={onMafiaSessionChange}
+            />
+          </div>
+        )}
 
         {activeTab === 'home' && !activeGame && (
           <div className="space-y-4">
@@ -431,7 +425,15 @@ export default function App() {
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-xl bg-black/20 px-2.5 py-1">
                     <Play className="w-3 h-3 fill-current" />
-                    <span>{isEn ? 'Play' : 'العب'}</span>
+                    <span>
+                      {activeSessionMap['bara-alsalfa']
+                        ? isEn
+                          ? 'Resume'
+                          : 'متابعة اللعب'
+                        : isEn
+                          ? 'Play'
+                          : 'العب'}
+                    </span>
                   </span>
                 </div>
               </button>
@@ -466,7 +468,15 @@ export default function App() {
                   <span>{isEn ? 'Judge Mode' : 'بقيادة الحكم'}</span>
                   <span className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1">
                     <Play className="w-3 h-3 fill-current" />
-                    <span>{isEn ? 'Play' : 'العب'}</span>
+                    <span>
+                      {activeSessionMap.mafia
+                        ? isEn
+                          ? 'Resume'
+                          : 'متابعة اللعب'
+                        : isEn
+                          ? 'Play'
+                          : 'العب'}
+                    </span>
                   </span>
                 </div>
               </button>
@@ -501,7 +511,15 @@ export default function App() {
                   <span>{isEn ? '2+ Players' : '2+ لاعبين'}</span>
                   <span className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1">
                     <Play className="w-3 h-3 fill-current" />
-                    <span>{isEn ? 'Play' : 'العب'}</span>
+                    <span>
+                      {activeSessionMap['secret-word']
+                        ? isEn
+                          ? 'Resume'
+                          : 'متابعة اللعب'
+                        : isEn
+                          ? 'Play'
+                          : 'العب'}
+                    </span>
                   </span>
                 </div>
               </button>
@@ -536,7 +554,15 @@ export default function App() {
                   <span>{isEn ? '2+ Players' : '2+ لاعبين'}</span>
                   <span className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1">
                     <Play className="w-3 h-3 fill-current" />
-                    <span>{isEn ? 'Play' : 'العب'}</span>
+                    <span>
+                      {activeSessionMap.charades
+                        ? isEn
+                          ? 'Resume'
+                          : 'متابعة اللعب'
+                        : isEn
+                          ? 'Play'
+                          : 'العب'}
+                    </span>
                   </span>
                 </div>
               </button>
@@ -617,97 +643,6 @@ export default function App() {
         onClose={() => setShowGuideModal(false)}
         onSelectGame={(id) => openGame(id)}
       />
-
-      {/* Snapchat Ideas Modal */}
-      {showSnapModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-          onClick={() => {
-            soundFX.tap(settings.soundEnabled);
-            setShowSnapModal(false);
-          }}
-        >
-          <div
-            className="w-full max-w-sm rounded-3xl bg-[var(--bg-card)] p-6 shadow-2xl border-2 border-[var(--border-card)] text-center space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <div className="w-11 h-11 rounded-2xl bg-[#FFFC00] border border-black/10 flex items-center justify-center">
-                <svg
-                  viewBox="0 0 24 24"
-                  className="w-6 h-6 text-[#11131A]"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M12.166 2c2.596 0 4.654 1.662 4.97 4.49.112.99.048 2.092-.014 2.917-.012.164.087.318.248.359.354.09.751.01 1.091-.158.245-.12.536-.082.717.122.248.28.18.71-.14.922-.476.314-1.08.532-1.456.83-.217.173-.253.478-.093.704.745 1.051 1.773 1.98 3.047 2.416.365.125.575.505.456.872-.166.512-.81.797-1.49.946-.471.104-.844.364-.958.823-.091.367-.372.642-.747.694-.774.107-1.466.332-2.093.777-.78.554-1.693 1.055-3.443 1.055s-2.663-.5-3.443-1.055c-.627-.445-1.319-.67-2.093-.777-.375-.052-.656-.327-.747-.694-.114-.459-.487-.719-.958-.823-.68-.149-1.324-.434-1.49-.946-.119-.367.091-.747.456-.872 1.274-.436 2.302-1.365 3.047-2.416.16-.226.124-.531-.093-.704-.376-.298-.98-.516-1.456-.83-.32-.212-.388-.642-.14-.922.181-.204.472-.242.717-.122.34.168.737.248 1.091.158.161-.041.26-.195.248-.359-.062-.825-.126-1.927-.014-2.917C7.512 3.662 9.57 2 12.166 2Z" />
-                </svg>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.tap(settings.soundEnabled);
-                  setShowSnapModal(false);
-                }}
-                aria-label={isEn ? 'Close' : 'إغلاق'}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-1.5">
-              <h3 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
-                {isEn
-                  ? 'Got fun game ideas for Jalsa?'
-                  : 'عندك أفكار ألعاب مناسبة لـ «جلسة»؟'}
-              </h3>
-              <p className="text-sm font-bold text-[var(--accent)]">
-                {isEn ? 'Message me!' : 'تواصل معي'}
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] px-4 py-3">
-              <p className="text-[11px] text-[var(--text-muted)]">
-                {isEn ? 'Snapchat' : 'حساب سناب شات'}
-              </p>
-              <p className="text-lg font-extrabold text-[var(--text-main)] tracking-wide" dir="ltr">
-                @t67i9l
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={handleCopySnap}
-                className="btn-arcade-soft min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
-              >
-                {copiedSnap ? (
-                  <>
-                    <Check className="w-4 h-4 text-emerald-500" />
-                    <span>{isEn ? 'Copied' : 'تم النسخ'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-4 h-4 text-[var(--accent)]" />
-                    <span>{isEn ? 'Copy Handle' : 'نسخ الحساب'}</span>
-                  </>
-                )}
-              </button>
-
-              <a
-                href="https://www.snapchat.com/add/t67i9l"
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => soundFX.tap(settings.soundEnabled)}
-                className="btn-arcade min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl bg-[#FFFC00] border border-black/10 text-xs font-extrabold text-[#11131A] hover:bg-[#F3F000]"
-              >
-                <ExternalLink className="w-4 h-4" />
-                <span>{isEn ? 'Open Snapchat' : 'فتح سناب شات'}</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Mobile Fixed Bottom Navigation Bar */}
       <nav

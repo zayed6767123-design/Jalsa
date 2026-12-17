@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { AppLanguage } from '../types/game';
@@ -35,11 +36,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     setShowGuide(true);
   };
 
-  const guideModal = showGuide && (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-      onClick={() => setShowGuide(false)}
-    >
+  const guideModal =
+    showGuide &&
+    typeof document !== 'undefined' &&
+    createPortal(
+      <div
+        className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+        onClick={() => setShowGuide(false)}
+      >
       <div
         className="w-full max-w-sm rounded-3xl bg-[var(--bg-card)] p-6 shadow-2xl border border-[var(--border-card)]"
         onClick={(e) => e.stopPropagation()}
@@ -175,7 +179,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           {isEn ? 'Got it' : 'فهمت'}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 
   if (variant === 'banner') {

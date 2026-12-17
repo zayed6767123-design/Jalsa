@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AudioLines,
   Check,
@@ -400,7 +401,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     soundFX.tap(settings.soundEnabled);
                     onUpdateSettings({ voiceRate: item.rate });
                   }}
-                  className={`min-h-[42px] rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  className={`min-h-[42px] px-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-colors cursor-pointer ${
                     selected
                       ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                       : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-card)]'
@@ -622,152 +623,155 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </button>
       </section>
 
-      {/* Theme Picker Modal */}
-      {showThemePicker && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-3 sm:p-4"
-          onClick={() => {
-            soundFX.tap(settings.soundEnabled);
-            setShowThemePicker(false);
-          }}
-        >
+      {/* Theme Picker Modal rendered via Portal above mobile bottom navigation */}
+      {showThemePicker &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full max-w-md rounded-3xl bg-[var(--bg-card)] border-2 border-[var(--border-card)] p-4 sm:p-5 shadow-2xl space-y-3.5 sm:space-y-4 max-h-[86dvh] flex flex-col backdrop-blur-md"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4"
+            onClick={() => {
+              soundFX.tap(settings.soundEnabled);
+              setShowThemePicker(false);
+            }}
           >
-            <div className="flex items-center justify-between gap-3 shrink-0">
-              <div className="text-start">
-                <h3 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
-                  {isEn ? 'Customize Your Theme' : 'اصنع تصميمك الخاص'}
-                </h3>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {isEn
-                    ? 'Choose classic colors or Arab countries with iconic landmark backdrops'
-                    : 'اختر الألوان الأساسية أو أي دولة عربية بعلمها وأشهر معلم بالخلفية'}
-                </p>
+            <div
+              className="w-full max-w-md rounded-3xl bg-[var(--bg-card)] border-2 border-[var(--border-card)] p-4 sm:p-5 shadow-2xl space-y-3 sm:space-y-4 max-h-[84dvh] flex flex-col backdrop-blur-md"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 shrink-0">
+                <div className="text-start min-w-0">
+                  <h3 className="font-display-ar text-base sm:text-lg font-extrabold text-[var(--text-main)]">
+                    {isEn ? 'Customize Your Theme' : 'اصنع تصميمك الخاص'}
+                  </h3>
+                  <p className="text-[11px] sm:text-xs text-[var(--text-muted)]">
+                    {isEn
+                      ? 'Choose classic colors or Arab countries with iconic landmark backdrops'
+                      : 'اختر الألوان الأساسية أو أي دولة عربية بعلمها وأشهر معلم بالخلفية'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.tap(settings.soundEnabled);
+                    setShowThemePicker(false);
+                  }}
+                  aria-label={isEn ? 'Close' : 'إغلاق'}
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
+
+              {/* Theme Category Tabs: ألوان | الدول العربية */}
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.tap(settings.soundEnabled);
+                    setThemeTab('colors');
+                  }}
+                  className={`min-h-[40px] rounded-xl flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all cursor-pointer ${
+                    themeTab === 'colors'
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
+                >
+                  <Palette className="w-4 h-4 shrink-0" />
+                  <span>{isEn ? 'Colors (7)' : 'ألوان (7)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.tap(settings.soundEnabled);
+                    setThemeTab('countries');
+                  }}
+                  className={`min-h-[40px] rounded-xl flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all cursor-pointer ${
+                    themeTab === 'countries'
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                  }`}
+                >
+                  <Flag className="w-4 h-4 shrink-0" />
+                  <span>{isEn ? 'Arab Countries (22)' : 'الدول العربية (22)'}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 overflow-y-auto pr-0.5 flex-1 min-h-0">
+                {APP_THEMES.filter((t) => t.category === themeTab).map((theme) => {
+                  const isSelected = theme.id === activeTheme.id;
+                  const isCountry = theme.category === 'countries';
+
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      onClick={() => {
+                        soundFX.success(settings.soundEnabled);
+                        onUpdateSettings({ themeId: theme.id });
+                      }}
+                      className={`w-full min-h-[60px] rounded-2xl border-2 p-2.5 sm:p-3 flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                          : 'border-[var(--border-card)] bg-[var(--bg-subtle)] hover:border-[var(--accent)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {isCountry ? (
+                          <div className="w-15 h-10 sm:w-16 sm:h-11 rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] flex items-center justify-center shrink-0 shadow-md overflow-hidden p-0.5">
+                            <ThemeEmblem themeId={theme.id} className="w-full h-full" />
+                          </div>
+                        ) : (
+                          <div
+                            className="w-10 h-10 rounded-full border border-black/15 overflow-hidden flex rotate-45 shrink-0 shadow-sm"
+                            aria-hidden="true"
+                          >
+                            <span
+                              className="w-1/2 h-full"
+                              style={{ backgroundColor: theme.swatchPrimary }}
+                            />
+                            <span
+                              className="w-1/2 h-full"
+                              style={{ backgroundColor: theme.swatchSecondary }}
+                            />
+                          </div>
+                        )}
+
+                        <div className="text-start min-w-0 space-y-0.5">
+                          <span className="block text-sm font-extrabold text-[var(--text-main)]">
+                            {isEn ? theme.name.en : theme.name.ar}
+                          </span>
+                          {theme.landmark && (
+                            <p className="text-[11px] text-[var(--text-muted)] leading-snug">
+                              {isEn ? theme.landmark.en : theme.landmark.ar}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {isSelected && (
+                        <span className="w-7 h-7 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center shrink-0 shadow-sm">
+                          <Check className="w-4 h-4" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
               <button
                 type="button"
                 onClick={() => {
                   soundFX.tap(settings.soundEnabled);
                   setShowThemePicker(false);
                 }}
-                aria-label={isEn ? 'Close' : 'إغلاق'}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                className="btn-arcade w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer shrink-0"
               >
-                <X className="w-5 h-5" />
+                {isEn ? 'Apply Theme' : 'اعتماد التصميم'}
               </button>
             </div>
-
-            {/* Theme Category Tabs: ألوان | الدول العربية */}
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.tap(settings.soundEnabled);
-                  setThemeTab('colors');
-                }}
-                className={`min-h-[40px] rounded-xl flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all cursor-pointer ${
-                  themeTab === 'colors'
-                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
-              >
-                <Palette className="w-4 h-4 shrink-0" />
-                <span>{isEn ? 'Colors (7)' : 'ألوان (7)'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundFX.tap(settings.soundEnabled);
-                  setThemeTab('countries');
-                }}
-                className={`min-h-[40px] rounded-xl flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all cursor-pointer ${
-                  themeTab === 'countries'
-                    ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                }`}
-              >
-                <Flag className="w-4 h-4 shrink-0" />
-                <span>{isEn ? 'Arab Countries (22)' : 'الدول العربية (22)'}</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 overflow-y-auto pr-0.5 flex-1">
-              {APP_THEMES.filter((t) => t.category === themeTab).map((theme) => {
-                const isSelected = theme.id === activeTheme.id;
-                const isCountry = theme.category === 'countries';
-
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() => {
-                      soundFX.success(settings.soundEnabled);
-                      onUpdateSettings({ themeId: theme.id });
-                    }}
-                    className={`w-full min-h-[62px] rounded-2xl border-2 p-2.5 sm:p-3 flex items-center justify-between gap-3 transition-all cursor-pointer ${
-                      isSelected
-                        ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                        : 'border-[var(--border-card)] bg-[var(--bg-subtle)] hover:border-[var(--accent)]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {isCountry ? (
-                        <div className="w-16 h-11 rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] flex items-center justify-center shrink-0 shadow-md overflow-hidden p-0.5">
-                          <ThemeEmblem themeId={theme.id} className="w-full h-full" />
-                        </div>
-                      ) : (
-                        <div
-                          className="w-10 h-10 rounded-full border border-black/15 overflow-hidden flex rotate-45 shrink-0 shadow-sm"
-                          aria-hidden="true"
-                        >
-                          <span
-                            className="w-1/2 h-full"
-                            style={{ backgroundColor: theme.swatchPrimary }}
-                          />
-                          <span
-                            className="w-1/2 h-full"
-                            style={{ backgroundColor: theme.swatchSecondary }}
-                          />
-                        </div>
-                      )}
-
-                      <div className="text-start min-w-0 space-y-0.5">
-                        <span className="block text-sm font-extrabold text-[var(--text-main)]">
-                          {isEn ? theme.name.en : theme.name.ar}
-                        </span>
-                        {theme.landmark && (
-                          <p className="text-[11px] text-[var(--text-muted)] leading-snug">
-                            {isEn ? theme.landmark.en : theme.landmark.ar}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {isSelected && (
-                      <span className="w-7 h-7 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center shrink-0 shadow-sm">
-                        <Check className="w-4 h-4" />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundFX.tap(settings.soundEnabled);
-                setShowThemePicker(false);
-              }}
-              className="btn-arcade w-full min-h-[48px] rounded-2xl bg-[var(--accent)] text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer shrink-0"
-            >
-              {isEn ? 'Apply Theme' : 'اعتماد التصميم'}
-            </button>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

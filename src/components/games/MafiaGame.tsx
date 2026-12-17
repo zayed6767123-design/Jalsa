@@ -28,6 +28,8 @@ import { Mafia3DArt, MafiaRoleArt } from '../GameIllustrations';
 interface MafiaGameProps {
   players: Player[];
   settings: AppSettings;
+  isVisible?: boolean;
+  onActiveSessionChange?: (active: boolean) => void;
   onAddPlayer: (name: string) => void;
   onRemovePlayer: (id: string) => void;
   onAwardPoint: (playerId: string, delta?: number) => void;
@@ -81,6 +83,8 @@ function getRoleDistribution(count: number): {
 export const MafiaGame: React.FC<MafiaGameProps> = ({
   players,
   settings,
+  isVisible = true,
+  onActiveSessionChange,
   onAddPlayer,
   onRemovePlayer,
   onAwardPoint,
@@ -167,9 +171,30 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
       : 'راقب ردود الأفعال في النقاش وساهم بالتصويت لإخراج المافيا.',
   };
 
+  useEffect(() => {
+    onActiveSessionChange?.(phase !== 'setup' && phase !== 'results');
+  }, [phase, onActiveSessionChange]);
+
+  // Auto-pause Day discussion timer when leaving Mafia screen or switching phone apps
+  useEffect(() => {
+    if (!isVisible && phase === 'day') {
+      setDayTimerPaused(true);
+    }
+  }, [isVisible, phase]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden && phase === 'day') {
+        setDayTimerPaused(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [phase]);
+
   // Day discussion countdown timer
   useEffect(() => {
-    if (phase !== 'day' || dayTimerPaused) {
+    if (phase !== 'day' || dayTimerPaused || !isVisible) {
       if (dayIntervalRef.current) window.clearInterval(dayIntervalRef.current);
       return;
     }
@@ -192,7 +217,7 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
     return () => {
       if (dayIntervalRef.current) window.clearInterval(dayIntervalRef.current);
     };
-  }, [phase, dayTimerPaused, soundEnabled, settings.vibrationEnabled]);
+  }, [phase, dayTimerPaused, isVisible, soundEnabled, settings.vibrationEnabled]);
 
   const handleAddPlayerSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -565,17 +590,17 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
           </div>
 
           {/* Active Players Management (3 to 14 active players) */}
-          <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-4">
+          <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-4 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <div className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
                   <Mafia3DArt className="w-9 h-9" />
                 </div>
                 <div className="text-start min-w-0">
-                  <p className="text-xs font-extrabold text-[var(--accent)]">
+                  <p className="text-xs font-extrabold text-[var(--accent)] truncate">
                     {isEn ? '3 min · 14 max active players' : 'أقل من 3 لا تبدأ · حتى 14 لاعب'}
                   </p>
-                  <h3 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
+                  <h3 className="font-display-ar text-base sm:text-lg font-extrabold text-[var(--text-main)] truncate">
                     {isEn ? 'Active Players' : 'اللاعبون المشاركون'}
                   </h3>
                 </div>
@@ -589,7 +614,7 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
               </span>
             </div>
 
-            <form onSubmit={handleAddPlayerSubmit} className="flex gap-2">
+            <form onSubmit={handleAddPlayerSubmit} className="flex items-stretch gap-2 w-full min-w-0">
               <input
                 type="text"
                 maxLength={18}
@@ -599,13 +624,13 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                   if (formError) setFormError('');
                 }}
                 placeholder={isEn ? 'Enter player name...' : 'اكتب اسم اللاعب...'}
-                className="flex-1 min-h-[46px] rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3.5 text-sm font-semibold text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+                className="flex-1 min-w-0 w-full min-h-[46px] rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm font-semibold text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
               />
               <button
                 type="submit"
-                className="btn-arcade min-h-[46px] min-w-[46px] flex items-center justify-center gap-1.5 rounded-xl bg-[var(--text-main)] px-4 text-sm font-extrabold text-[var(--bg-card)] cursor-pointer shrink-0"
+                className="btn-arcade min-h-[46px] flex items-center justify-center gap-1 rounded-xl bg-[var(--text-main)] px-3 sm:px-4 text-xs sm:text-sm font-extrabold text-[var(--bg-card)] cursor-pointer shrink-0 whitespace-nowrap"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 shrink-0" />
                 <span>{isEn ? 'Add' : 'إضافة'}</span>
               </button>
             </form>

@@ -6,6 +6,7 @@ import { soundFX, triggerHaptic } from '../utils/sound';
 interface CircularTimerProps {
   duration: number;
   autoStart?: boolean;
+  externalPaused?: boolean;
   soundEnabled: boolean;
   vibrationEnabled: boolean;
   language?: AppLanguage;
@@ -17,6 +18,7 @@ interface CircularTimerProps {
 export const CircularTimer: React.FC<CircularTimerProps> = ({
   duration,
   autoStart = false,
+  externalPaused = false,
   soundEnabled,
   vibrationEnabled,
   language = 'ar',
@@ -26,7 +28,7 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
 }) => {
   const isEn = language === 'en';
   const [remaining, setRemaining] = useState(duration);
-  const [running, setRunning] = useState(autoStart);
+  const [running, setRunning] = useState(autoStart && !externalPaused);
   const expiredFiredRef = useRef(false);
   const onExpireRef = useRef(onExpire);
   const onTickRef = useRef(onTick);
@@ -41,17 +43,36 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
 
   useEffect(() => {
     setRemaining(duration);
-    setRunning(autoStart);
+    setRunning(autoStart && !externalPaused);
     expiredFiredRef.current = false;
     onTickRef.current?.(duration);
+    // Only reset when a new turn/card starts or duration changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [duration, autoStart, resetKey]);
+
+  // Automatically pause timer when leaving the game screen or switching apps
+  useEffect(() => {
+    if (externalPaused) {
+      setRunning(false);
+    }
+  }, [externalPaused]);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden) {
+        setRunning(false);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
 
   useEffect(() => {
     onTickRef.current?.(remaining);
   }, [remaining]);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || externalPaused) return;
     if (remaining <= 0) {
       if (!expiredFiredRef.current) {
         expiredFiredRef.current = true;
@@ -77,7 +98,7 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [running, remaining, soundEnabled, vibrationEnabled]);
+  }, [running, externalPaused, remaining, soundEnabled, vibrationEnabled]);
 
   const radius = 44;
   const stroke = 7;
@@ -90,11 +111,8 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
   const isCritical = remaining <= 5 && remaining > 0;
   const isFinished = remaining === 0;
 
-  const ringColor = isFinished || isCritical
-    ? '#EF4444'
-    : isUrgent
-      ? 'var(--secondary)'
-      : 'var(--accent)';
+  const ringColor =
+    isFinished || isCritical ? '#EF4444' : isUrgent ? 'var(--secondary)' : 'var(--accent)';
 
   const handleToggle = () => {
     soundFX.tap(soundEnabled);
@@ -113,6 +131,8 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
     setRemaining(duration);
     setRunning(false);
   };
+
+  const isResumable = !running && remaining > 0 && remaining < duration;
 
   return (
     <div className="flex items-center justify-center gap-4">
@@ -177,7 +197,19 @@ export const CircularTimer: React.FC<CircularTimerProps> = ({
           ) : (
             <>
               <Play className="w-3.5 h-3.5 text-[var(--accent)]" />
-              <span>{remaining === 0 ? (isEn ? 'Restart' : 'إعادة') : isEn ? 'Start' : 'تشغيل'}</span>
+              <span>
+                {remaining === 0
+                  ? isEn
+                    ? 'Restart'
+                    : 'إعادة'
+                  : isResumable
+                    ? isEn
+                      ? 'Resume'
+                      : 'متابعة'
+                    : isEn
+                      ? 'Start'
+                      : 'تشغيل'}
+              </span>
             </>
           )}
         </button>

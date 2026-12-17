@@ -22,6 +22,8 @@ import { SpeakButton } from '../SpeakButton';
 interface SecretWordGameProps {
   players: Player[];
   settings: AppSettings;
+  isVisible?: boolean;
+  onActiveSessionChange?: (active: boolean) => void;
   onAddPlayer: (name: string) => void;
   onRemovePlayer: (id: string) => void;
   onAwardPoint: (playerId: string, amount?: number) => void;
@@ -40,6 +42,8 @@ type Stage =
 export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   players,
   settings,
+  isVisible = true,
+  onActiveSessionChange,
   onAddPlayer,
   onRemovePlayer,
   onAwardPoint,
@@ -117,13 +121,21 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     : currentWord;
 
   useEffect(() => {
+    onActiveSessionChange?.(stage !== 'CATEGORY' && stage !== 'RESULTS');
+  }, [stage, onActiveSessionChange]);
+
+  useEffect(() => {
+    if (!isVisible) {
+      stopSpeech();
+      return;
+    }
     if (stage === 'PLAYING' && settings.autoSpeak) {
       speakText(speechText, undefined, { language: lang });
     }
     return () => {
       stopSpeech();
     };
-  }, [stage, currentItem.id, settings.autoSpeak, speechText, lang]);
+  }, [stage, isVisible, currentItem.id, settings.autoSpeak, speechText, lang]);
 
   const startSession = () => {
     soundFX.cardDeal(settings.soundEnabled);
@@ -377,6 +389,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           language={lang}
           soundEnabled={settings.soundEnabled}
           vibrationEnabled={settings.vibrationEnabled}
+          paused={!isVisible}
           title={
             currentPlayer
               ? isEn
@@ -462,6 +475,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           <CircularTimer
             duration={settings.secretWordSeconds}
             autoStart={true}
+            externalPaused={!isVisible}
             soundEnabled={settings.soundEnabled}
             vibrationEnabled={settings.vibrationEnabled}
             language={lang}

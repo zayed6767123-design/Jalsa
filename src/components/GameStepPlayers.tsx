@@ -62,9 +62,9 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-5 space-y-4">
+      <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-4 overflow-hidden">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             {categoryId && <CategoryIconBadge categoryId={categoryId} size="md" />}
             <div className="text-start min-w-0">
               <p className="text-xs font-extrabold text-[var(--accent)] truncate">
@@ -72,7 +72,7 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
                   ? `Step 2 · ${categoryLabel}`
                   : `الخطوة 2 · ${categoryLabel}`}
               </p>
-              <h3 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
+              <h3 className="font-display-ar text-base sm:text-lg font-extrabold text-[var(--text-main)] truncate">
                 {isEn ? 'Player Names' : 'أسماء اللاعبين'}
               </h3>
             </div>
@@ -82,7 +82,7 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
           </span>
         </div>
 
-        <form onSubmit={handleAdd} className="flex gap-2">
+        <form onSubmit={handleAdd} className="flex items-stretch gap-2 w-full min-w-0">
           <input
             type="text"
             maxLength={18}
@@ -92,13 +92,13 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
               if (error) setError('');
             }}
             placeholder={isEn ? 'Enter player name...' : 'اكتب اسم اللاعب...'}
-            className="flex-1 min-h-[46px] rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3.5 text-sm font-semibold text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+            className="flex-1 min-w-0 w-full min-h-[46px] rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm font-semibold text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
           />
           <button
             type="submit"
-            className="btn-arcade min-h-[46px] min-w-[46px] flex items-center justify-center gap-1.5 rounded-xl bg-[var(--text-main)] px-4 text-sm font-extrabold text-[var(--bg-card)] cursor-pointer shrink-0"
+            className="btn-arcade min-h-[46px] flex items-center justify-center gap-1 rounded-xl bg-[var(--text-main)] px-3 sm:px-4 text-xs sm:text-sm font-extrabold text-[var(--bg-card)] cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>{isEn ? 'Add' : 'إضافة'}</span>
           </button>
         </form>
@@ -116,7 +116,7 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
             {players.map((p, idx) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between gap-2 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 py-2"
+                className="flex items-center justify-between gap-1.5 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 sm:px-3 py-2 min-w-0"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -149,14 +149,14 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
         )}
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2 w-full min-w-0">
         <button
           type="button"
           onClick={() => {
             soundFX.tap(soundEnabled);
             onBackToCategories();
           }}
-          className="btn-arcade-soft min-h-[50px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] px-4 text-sm font-extrabold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+          className="btn-arcade-soft min-h-[48px] sm:min-h-[50px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] px-3 sm:px-4 text-xs sm:text-sm font-extrabold text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer shrink-0 whitespace-nowrap"
         >
           {isEn ? 'Category' : 'تغيير الفئة'}
         </button>
@@ -165,10 +165,10 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
           type="button"
           disabled={!canStart}
           onClick={onStartGame}
-          className="btn-arcade flex-1 min-h-[50px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-5 text-sm font-extrabold text-[var(--accent-fg)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+          className="btn-arcade flex-1 min-w-0 min-h-[48px] sm:min-h-[50px] flex items-center justify-center gap-1.5 sm:gap-2 rounded-2xl bg-[var(--accent)] px-3 sm:px-5 text-xs sm:text-sm font-extrabold text-[var(--accent-fg)] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
         >
-          <Play className="w-4 h-4" />
-          <span>
+          <Play className="w-4 h-4 shrink-0" />
+          <span className="truncate">
             {canStart
               ? isEn
                 ? 'Start Game Now'

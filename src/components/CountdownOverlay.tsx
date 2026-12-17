@@ -6,6 +6,7 @@ interface CountdownOverlayProps {
   language?: AppLanguage;
   soundEnabled: boolean;
   vibrationEnabled: boolean;
+  paused?: boolean;
   title?: string;
   onComplete: () => void;
 }
@@ -14,6 +15,7 @@ export const CountdownOverlay: React.FC<CountdownOverlayProps> = ({
   language = 'ar',
   soundEnabled,
   vibrationEnabled,
+  paused = false,
   title,
   onComplete,
 }) => {
@@ -21,6 +23,7 @@ export const CountdownOverlay: React.FC<CountdownOverlayProps> = ({
   const [step, setStep] = useState<number>(3);
 
   useEffect(() => {
+    if (paused) return;
     if (step > 0) {
       soundFX.countdown(soundEnabled, false);
       triggerHaptic(vibrationEnabled, 18);
@@ -34,7 +37,7 @@ export const CountdownOverlay: React.FC<CountdownOverlayProps> = ({
       onComplete();
     }, 420);
     return () => window.clearTimeout(done);
-  }, [step, soundEnabled, vibrationEnabled, onComplete]);
+  }, [step, paused, soundEnabled, vibrationEnabled, onComplete]);
 
   return (
     <div
