@@ -16,7 +16,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   language = 'ar',
   soundEnabled = true,
 }) => {
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, isInAppBrowser, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
   const isEn = language === 'en';
@@ -47,12 +47,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <div className="flex items-center justify-between gap-4">
           <h3 className="font-display-ar text-lg font-bold text-[var(--text-main)]">
             {isEn
-              ? isIOS
-                ? 'Install Jalsa on iPhone'
-                : 'Install Jalsa as an App'
-              : isIOS
-                ? 'تثبيت جلسة على iPhone'
-                : 'تثبيت جلسة كتطبيق على هاتفك'}
+              ? isInAppBrowser
+                ? 'Open in Phone Browser First'
+                : isIOS
+                  ? 'Install Jalsa on iPhone'
+                  : 'Install Jalsa as an App'
+              : isInAppBrowser
+                ? 'افتح الرابط في متصفح جوالك أولاً'
+                : isIOS
+                  ? 'تثبيت جلسة على iPhone'
+                  : 'تثبيت جلسة كتطبيق على هاتفك'}
           </h3>
           <button
             type="button"
@@ -67,8 +71,27 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           </button>
         </div>
 
-        {isIOS ? (
-          <ol className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed">
+        {isInAppBrowser ? (
+          <ol className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed text-start">
+            <li className="flex items-start gap-2.5">
+              <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
+              <span>
+                {isEn
+                  ? 'Tap the menu (⋯ or Share) in this app and choose "Open in Safari" or "Open in Chrome".'
+                  : 'اضغط القائمة (⋯ أو مشاركة) واختر «فتح في Chrome» أو «فتح في Safari».'}
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <span className="tabular-nums font-bold text-[var(--accent)]">2.</span>
+              <span>
+                {isEn
+                  ? 'Then install Jalsa from there so it opens full-screen without browser bars.'
+                  : 'بعدها اضغط تثبيت التطبيق ليفتح كبرنامج مستقل بدون شريط المتصفح.'}
+              </span>
+            </li>
+          </ol>
+        ) : isIOS ? (
+          <ol className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed text-start">
             <li className="flex items-start gap-2.5">
               <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
               <span>
@@ -102,21 +125,21 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 ) : (
                   <>
                     اختر <strong className="text-[var(--text-main)]">إضافة إلى الصفحة الرئيسية</strong>{' '}
-                    ليعمل كتطبيق مستقل بدون إنترنت.
+                    ليعمل كتطبيق مستقل بدون إنترنت أو متصفح.
                   </>
                 )}
               </span>
             </li>
           </ol>
         ) : (
-          <div className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed">
+          <div className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed text-start">
             <ol className="space-y-2.5">
               <li className="flex items-start gap-2.5">
                 <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
                 <span>
                   {isEn
                     ? 'Open the site directly in Chrome on your phone (not an in-app browser).'
-                    : 'افتح التطبيق مباشرة من رابط الموقع في متصفح Chrome على هاتفك (وليس من نافذة معاينة).'}
+                    : 'افتح التطبيق مباشرة من رابط الموقع في متصفح Chrome على هاتفك.'}
                 </span>
               </li>
               <li className="flex items-start gap-2.5">

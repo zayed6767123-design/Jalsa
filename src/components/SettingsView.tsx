@@ -11,6 +11,7 @@ import {
   MessageSquareHeart,
   Palette,
   Play,
+  Share2,
   Smartphone,
   Timer,
   Trash2,
@@ -22,6 +23,7 @@ import {
 import { APP_THEMES, getThemeById } from '../data/themes';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { AppLanguage, AppSettings, ThemeCategory } from '../types/game';
+import { shareJalsaApp } from '../utils/share';
 import { soundFX } from '../utils/sound';
 import {
   getVoicesForLanguage,
@@ -51,6 +53,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const isEn = lang === 'en';
 
   const [copiedSnap, setCopiedSnap] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<'idle' | 'shared' | 'copied'>('idle');
   const [confirmClear, setConfirmClear] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [voices, setVoices] = useState<SpeechVoiceOption[]>(() => getVoicesForLanguage(lang));
@@ -533,13 +536,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
-      {/* PWA Install & Offline */}
+      {/* PWA Install, Offline & Share */}
       <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <WifiOff className="w-4 h-4 text-[var(--accent)]" />
             <h3 className="text-sm font-bold text-[var(--text-main)]">
-              {isEn ? 'Offline Mode & Install' : 'التشغيل أوفلاين والتثبيت'}
+              {isEn ? 'Offline Mode, Install & Share' : 'التثبيت والأوفلاين والمشاركة'}
             </h3>
           </div>
           <span className="text-xs font-bold text-emerald-500">
@@ -553,6 +556,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </span>
         </div>
         <PWAInstallButton variant="full" language={lang} soundEnabled={settings.soundEnabled} />
+        <button
+          type="button"
+          onClick={async () => {
+            const outcome = await shareJalsaApp(lang, settings.soundEnabled);
+            if (outcome === 'shared' || outcome === 'copied') {
+              setShareFeedback(outcome);
+              window.setTimeout(() => setShareFeedback('idle'), 2600);
+            }
+          }}
+          className="btn-arcade-soft w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-4 text-xs sm:text-sm font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
+        >
+          {shareFeedback !== 'idle' ? (
+            <>
+              <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span className="text-emerald-500">
+                {shareFeedback === 'shared'
+                  ? isEn
+                    ? 'Shared!'
+                    : 'تمت المشاركة!'
+                  : isEn
+                    ? 'Link Copied! Ready to Share'
+                    : 'تم نسخ رابط الموقع للمشاركة!'}
+              </span>
+            </>
+          ) : (
+            <>
+              <Share2 className="w-4 h-4 text-[var(--accent)] shrink-0" />
+              <span>{isEn ? 'Share Game Website' : 'مشاركة رابط اللعبة مع أصدقائك'}</span>
+            </>
+          )}
+        </button>
       </section>
 
       {/* Clear data */}

@@ -30,6 +30,9 @@ export default defineConfig(() => {
           theme_color: '#F4F5F9',
           background_color: '#F4F5F9',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
+          prefer_related_applications: false,
+          categories: ['games', 'entertainment'],
           start_url: '/',
           scope: '/',
           icons: [

@@ -25,10 +25,12 @@ import {
   Trophy3DArt,
 } from './components/GameIllustrations';
 import { CountryBackdrop } from './components/CountryBackdrop';
+import { BrowserLaunchPrompt } from './components/BrowserLaunchPrompt';
 import { GamesGuideModal } from './components/GamesGuideModal';
 import { JalsaLogo } from './components/JalsaLogo';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { detectStandaloneMode } from './hooks/usePWAInstall';
 import { ScoreboardView } from './components/ScoreboardView';
 import { SettingsView } from './components/SettingsView';
 import { BaraAlSalfaGame } from './components/games/BaraAlSalfaGame';
@@ -77,6 +79,23 @@ export default function App() {
   const [showSnapModal, setShowSnapModal] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [copiedSnap, setCopiedSnap] = useState(false);
+  const [showLaunchPrompt, setShowLaunchPrompt] = useState<boolean>(() => {
+    if (detectStandaloneMode()) return false;
+    try {
+      return sessionStorage.getItem('jalsa_browser_entered') !== '1';
+    } catch {
+      return true;
+    }
+  });
+
+  const handleEnterInBrowser = () => {
+    setShowLaunchPrompt(false);
+    try {
+      sessionStorage.setItem('jalsa_browser_entered', '1');
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const lang: AppLanguage = settings.language || 'ar';
   const isEn = lang === 'en';
@@ -582,6 +601,14 @@ export default function App() {
       </main>
 
       <OfflineIndicator language={lang} />
+
+      <BrowserLaunchPrompt
+        open={showLaunchPrompt}
+        language={lang}
+        soundEnabled={settings.soundEnabled}
+        onPlayInBrowser={handleEnterInBrowser}
+        onToggleLanguage={toggleLanguage}
+      />
 
       <GamesGuideModal
         open={showGuideModal}
