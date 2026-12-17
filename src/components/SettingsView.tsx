@@ -5,11 +5,11 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Code2,
   Copy,
   ExternalLink,
   Flag,
   Languages,
-  MessageSquareHeart,
   Palette,
   Play,
   Share2,
@@ -41,8 +41,7 @@ interface SettingsViewProps {
   onResetAllData: () => void;
 }
 
-const SNAPCHAT_HANDLE = 't67i9l';
-const SNAPCHAT_URL = `https://www.snapchat.com/add/${SNAPCHAT_HANDLE}`;
+const DEVELOPER_CONTACT_URL = 'https://www.snapchat.com/add/t67i9l';
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
@@ -53,10 +52,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const lang: AppLanguage = settings.language || 'ar';
   const isEn = lang === 'en';
 
-  const [copiedSnap, setCopiedSnap] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<'idle' | 'shared' | 'copied'>('idle');
   const [confirmClear, setConfirmClear] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
+  const [showDeveloperModal, setShowDeveloperModal] = useState(false);
+  const [ideaName, setIdeaName] = useState('');
+  const [ideaText, setIdeaText] = useState('');
+  const [copiedIdea, setCopiedIdea] = useState(false);
   const [voices, setVoices] = useState<SpeechVoiceOption[]>(() => getVoicesForLanguage(lang));
 
   useEffect(() => {
@@ -75,20 +77,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return isEn ? 'translate-x-5.5' : '-translate-x-5.5';
   };
 
-  const handleCopySnap = async () => {
-    soundFX.success(settings.soundEnabled);
+  const buildPitchMessage = () => {
+    const cleanIdea = ideaText.trim();
+    const cleanName = ideaName.trim();
+    if (isEn) {
+      return `Hi! I'd love to build a custom game/app like Jalsa.${cleanName ? `\nName: ${cleanName}` : ''}${cleanIdea ? `\nIdea: ${cleanIdea}` : ''}`;
+    }
+    return `السلام عليكم، حاب أسوي لعبة مثل «جلسة».${cleanName ? `\nالاسم: ${cleanName}` : ''}${cleanIdea ? `\nالفكرة: ${cleanIdea}` : ''}`;
+  };
+
+  const copyTextSafely = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(SNAPCHAT_HANDLE);
+      await navigator.clipboard.writeText(text);
     } catch {
       const el = document.createElement('textarea');
-      el.value = SNAPCHAT_HANDLE;
+      el.value = text;
       document.body.appendChild(el);
       el.select();
       document.execCommand('copy');
       document.body.removeChild(el);
     }
-    setCopiedSnap(true);
-    window.setTimeout(() => setCopiedSnap(false), 2500);
+  };
+
+  const handleCopyIdea = async () => {
+    soundFX.success(settings.soundEnabled);
+    await copyTextSafely(buildPitchMessage());
+    setCopiedIdea(true);
+    window.setTimeout(() => setCopiedIdea(false), 2500);
   };
 
   return (
@@ -477,64 +492,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
-      {/* Contact & Suggestions with Snapchat t67i9l */}
+      {/* Developer Option */}
       <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
-        <div className="flex items-center gap-3 text-start">
-          <div className="w-10 h-10 rounded-xl bg-[#FFFC00] border border-black/10 flex items-center justify-center shrink-0">
-            <MessageSquareHeart className="w-5 h-5 text-[#11131A]" />
+        <div className="flex items-start gap-3 text-start">
+          <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/25 flex items-center justify-center shrink-0">
+            <Code2 className="w-5 h-5 text-[var(--accent)]" />
           </div>
-          <div>
+          <div className="min-w-0 space-y-1">
             <h3 className="text-sm font-bold text-[var(--text-main)]">
-              {isEn ? 'Contact & Ideas' : 'التواصل والاقتراحات'}
+              {isEn ? 'Developer' : 'المطور'}
             </h3>
-            <p className="text-xs text-[var(--text-muted)]">
+            <p className="text-xs text-[var(--text-muted)] leading-relaxed">
               {isEn
-                ? 'Got game ideas for Jalsa? Reach out!'
-                : 'عندك أفكار ألعاب مناسبة لـ «جلسة»؟ تواصل معي'}
+                ? 'Want to build a custom game like "Jalsa"? Contact the developer, explain your idea, at a friendly symbolic price!'
+                : 'إذا حاب تسوي لعبة مثل «جلسة»، تواصل مع المطور واشرح له فكرتك وبسعر رمزي لا تخاف.'}
             </p>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-start">
-            <p className="text-[11px] text-[var(--text-muted)]">
-              {isEn ? 'Snapchat' : 'حساب سناب شات'}
-            </p>
-            <p className="text-base font-extrabold text-[var(--text-main)] tracking-wide" dir="ltr">
-              @{SNAPCHAT_HANDLE}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCopySnap}
-              className="min-h-[42px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] px-3.5 text-xs font-bold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
-            >
-              {copiedSnap ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>{isEn ? 'Copied' : 'تم النسخ'}</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  <span>{isEn ? 'Copy' : 'نسخ'}</span>
-                </>
-              )}
-            </button>
-
-            <a
-              href={SNAPCHAT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[42px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 rounded-xl bg-[#FFFC00] border border-black/10 px-4 text-xs font-extrabold text-[#11131A] hover:bg-[#F5F200] whitespace-nowrap"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>{isEn ? 'Open Snapchat' : 'فتح سناب شات'}</span>
-            </a>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            soundFX.tap(settings.soundEnabled);
+            setShowDeveloperModal(true);
+          }}
+          className="btn-arcade w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-xs sm:text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
+        >
+          <Code2 className="w-4 h-4 shrink-0" />
+          <span>{isEn ? 'Contact the Developer' : 'تواصل مع المطور'}</span>
+        </button>
       </section>
 
       {/* PWA Install, Offline & Share */}
@@ -768,6 +754,120 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 {isEn ? 'Apply Theme' : 'اعتماد التصميم'}
               </button>
+            </div>
+          </div>,
+          document.body
+        )}
+      {/* Developer Pitch Modal */}
+      {showDeveloperModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4"
+            onClick={() => {
+              soundFX.tap(settings.soundEnabled);
+              setShowDeveloperModal(false);
+            }}
+          >
+            <div
+              className="w-full max-w-md rounded-3xl bg-[var(--bg-card)] border-2 border-[var(--border-card)] p-4 sm:p-5 shadow-2xl space-y-4 max-h-[86dvh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0 text-start">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/25 flex items-center justify-center shrink-0">
+                    <Code2 className="w-5 h-5 text-[var(--accent)]" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-display-ar text-base sm:text-lg font-extrabold text-[var(--text-main)]">
+                      {isEn ? 'Build Your Own Game' : 'تواصل مع المطور'}
+                    </h3>
+                    <p className="text-[11px] sm:text-xs text-[var(--text-muted)] leading-snug">
+                      {isEn
+                        ? 'Pitch your game idea — symbolic, friendly pricing.'
+                        : 'اشرح فكرتك وبسعر رمزي لا تخاف!'}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFX.tap(settings.soundEnabled);
+                    setShowDeveloperModal(false);
+                  }}
+                  aria-label={isEn ? 'Close' : 'إغلاق'}
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="space-y-2.5 text-start">
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-[var(--text-main)]">
+                    {isEn ? 'Your Name (Optional)' : 'اسمك (اختياري)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={ideaName}
+                    onChange={(e) => setIdeaName(e.target.value)}
+                    placeholder={isEn ? 'e.g. Zayed' : 'مثال: زايد'}
+                    className="w-full min-w-0 min-h-[44px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-[var(--text-main)]">
+                    {isEn ? 'Describe Your Idea' : 'اشرح فكرة لعبتك أو تطبيقك'}
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={ideaText}
+                    onChange={(e) => setIdeaText(e.target.value)}
+                    placeholder={
+                      isEn
+                        ? 'Write a quick summary of the game you have in mind...'
+                        : 'اكتب باختصار فكرة اللعبة أو التطبيق اللي حاب تسويه...'
+                    }
+                    className="w-full min-w-0 rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3 text-sm text-[var(--text-main)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleCopyIdea}
+                  className="btn-arcade-soft min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
+                >
+                  {copiedIdea ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span>{isEn ? 'Message Copied!' : 'تم نسخ رسالتك!'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                      <span>{isEn ? 'Copy Message' : 'نسخ الفكرة'}</span>
+                    </>
+                  )}
+                </button>
+
+                <a
+                  href={DEVELOPER_CONTACT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    soundFX.success(settings.soundEnabled);
+                    void copyTextSafely(buildPitchMessage());
+                  }}
+                  className="btn-arcade min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent)] px-4 text-xs font-extrabold text-[var(--accent-fg)]"
+                >
+                  <ExternalLink className="w-4 h-4 shrink-0" />
+                  <span>{isEn ? 'Open Direct Chat' : 'إرسال للمطور الآن'}</span>
+                </a>
+              </div>
             </div>
           </div>,
           document.body

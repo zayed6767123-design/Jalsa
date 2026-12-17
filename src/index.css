@@ -23,8 +23,12 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    overscroll-behavior-y: contain;
+    overscroll-behavior: none;
+    touch-action: pan-x pan-y;
     -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   body {
@@ -38,8 +42,21 @@
     color: var(--text-main);
     min-height: 100dvh;
     overflow-x: hidden;
-    overscroll-behavior-y: contain;
+    overscroll-behavior: none;
+    touch-action: pan-x pan-y;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
     transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  input,
+  textarea,
+  select {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+    touch-action: auto;
   }
 
   html[data-theme-category='countries'] .game-surface,

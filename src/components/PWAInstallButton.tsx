@@ -151,15 +151,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 <span>
                   {isEn ? (
                     <>
-                      Tap the browser menu (⋮) and choose{' '}
-                      <strong className="text-[var(--text-main)]">Install App</strong> to add an
-                      offline standalone icon on your home screen.
+                      Tap the browser menu (⋮), choose{' '}
+                      <strong className="text-[var(--text-main)]">Add to Home screen</strong> →{' '}
+                      <strong className="text-[var(--text-main)]">Install</strong> (not Create
+                      shortcut) so it opens standalone without Chrome.
                     </>
                   ) : (
                     <>
-                      اضغط على قائمة المتصفح (⋮) واختر{' '}
-                      <strong className="text-[var(--text-main)]">تثبيت التطبيق (Install App)</strong>{' '}
-                      ليظهر بأيقونة مستقلة في جوالك بدون متصفح.
+                      اضغط قائمة المتصفح (⋮) ثم اختر{' '}
+                      <strong className="text-[var(--text-main)]">تثبيت التطبيق (Install)</strong>{' '}
+                      وليس «إنشاء اختصار»، ليفتح كتطبيق مستقل بدون متصفح.
                     </>
                   )}
                 </span>

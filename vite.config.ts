@@ -1,15 +1,80 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
+import JavaScriptObfuscator from 'javascript-obfuscator';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, Plugin} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+function jalsaCodeProtectionPlugin(): Plugin {
+  return {
+    name: 'jalsa-code-protection',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const [fileName, chunk] of Object.entries(bundle)) {
+        if (chunk.type !== 'chunk' || !fileName.endsWith('.js')) continue;
+        // Never modify workbox runtime chunks
+        if (fileName.includes('workbox')) continue;
+
+        const isVendor = fileName.includes('vendor') || fileName.includes('rolldown-runtime');
+        const obfuscated = JavaScriptObfuscator.obfuscate(
+          chunk.code,
+          isVendor
+            ? {
+                compact: true,
+                disableConsoleOutput: true,
+                identifierNamesGenerator: 'hexadecimal',
+                renameGlobals: false,
+                selfDefending: false,
+                stringArray: true,
+                stringArrayEncoding: ['base64'],
+                stringArrayRotate: true,
+                stringArrayShuffle: true,
+                stringArrayThreshold: 0.75,
+                unicodeEscapeSequence: false,
+              }
+            : {
+                compact: true,
+                controlFlowFlattening: true,
+                controlFlowFlatteningThreshold: 0.45,
+                deadCodeInjection: true,
+                deadCodeInjectionThreshold: 0.1,
+                disableConsoleOutput: true,
+                identifierNamesGenerator: 'hexadecimal',
+                numbersToExpressions: false,
+                renameGlobals: false,
+                selfDefending: true,
+                simplify: true,
+                splitStrings: false,
+                stringArray: true,
+                stringArrayCallsTransform: true,
+                stringArrayCallsTransformThreshold: 0.85,
+                stringArrayEncoding: ['rc4'],
+                stringArrayIndexShift: true,
+                stringArrayRotate: true,
+                stringArrayShuffle: true,
+                stringArrayWrappersCount: 2,
+                stringArrayWrappersChainedCalls: true,
+                stringArrayWrappersType: 'function',
+                stringArrayThreshold: 1,
+                transformObjectKeys: true,
+                unicodeEscapeSequence: false,
+              }
+        );
+
+        chunk.code = obfuscated.getObfuscatedCode();
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      jalsaCodeProtectionPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
@@ -30,11 +95,16 @@ export default defineConfig(() => {
           theme_color: '#F4F5F9',
           background_color: '#F4F5F9',
           display: 'standalone',
-          display_override: ['standalone', 'minimal-ui'],
+          display_override: ['standalone'],
           prefer_related_applications: false,
           categories: ['games', 'entertainment'],
           start_url: '/',
           scope: '/',
+          ...({
+            launch_handler: {
+              client_mode: 'focus-existing',
+            },
+          } as Record<string, unknown>),
           icons: [
             {
               src: '/pwa-192x192.png',
@@ -60,6 +130,7 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           skipWaiting: true,
           clientsClaim: true,
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/google.*\.html$/, /^\/sitemap\.xml$/, /^\/robots\.txt$/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2}'],
           runtimeCaching: [
@@ -108,8 +179,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -117,6 +188,24 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      sourcemap: false,
+      chunkSizeWarningLimit: 1800,
+      rolldownOptions: {
+        output: {
+          manualChunks(id) {
+            if (
+              id.includes('node_modules/react') ||
+              id.includes('node_modules/react-dom') ||
+              id.includes('node_modules/lucide-react')
+            ) {
+              return 'vendor';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {

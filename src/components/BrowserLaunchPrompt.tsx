@@ -212,8 +212,8 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
                   </li>
                   <li>
                     {isEn
-                      ? '2. Choose "Install App" or "Add to Home Screen" — launches standalone without browser bars!'
-                      : '٢. اختر «تثبيت التطبيق (Install App)» ليضاف كأيقونة مستقلة ويفتح بدون متصفح.'}
+                      ? '2. Tap "Add to Home screen" → choose "Install" (not "Create shortcut") so it opens full-screen without Chrome.'
+                      : '٢. اختر «تثبيت التطبيق» أو «إضافة للشاشة الرئيسية» ← ثم اختر «تثبيت (Install)» وليس «اختصار» ليفتح بدون متصفح.'}
                   </li>
                 </ol>
               )}

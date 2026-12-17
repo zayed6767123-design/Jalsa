@@ -1,25 +1,66 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <linearGradient id="jalsaModernBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#5B52F5"/>
-      <stop offset="100%" stop-color="#3730A3"/>
+    <!-- Diagonal rich blend of Jalsa themes: Navy/Turquoise -> Indigo/Plum -> Burgundy/Coral/Gold -->
+    <linearGradient id="jalsaThemeBase" x1="24" y1="24" x2="488" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="28%" stop-color="#4F46E5"/>
+      <stop offset="56%" stop-color="#7C3AED"/>
+      <stop offset="80%" stop-color="#B82552"/>
+      <stop offset="100%" stop-color="#FB923C"/>
     </linearGradient>
+
+    <!-- Radial aurora blooms blending every theme family seamlessly -->
+    <radialGradient id="bloomSky" cx="0.16" cy="0.16" r="0.62">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.72"/>
+      <stop offset="65%" stop-color="#0D9488" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="bloomPlum" cx="0.86" cy="0.18" r="0.60">
+      <stop offset="0%" stop-color="#EC4899" stop-opacity="0.65"/>
+      <stop offset="60%" stop-color="#7C3AED" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="bloomOliveGold" cx="0.18" cy="0.88" r="0.58">
+      <stop offset="0%" stop-color="#EBD18A" stop-opacity="0.55"/>
+      <stop offset="52%" stop-color="#4A5D36" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#161E14" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="bloomNavyShadow" cx="0.5" cy="0.5" r="0.56">
+      <stop offset="45%" stop-color="#0B1220" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0B1220" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="jalsaDotGrad" x1="348" y1="326" x2="388" y2="366" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EBD18A"/>
+      <stop offset="55%" stop-color="#FB923C"/>
+      <stop offset="100%" stop-color="#FF5E3A"/>
+    </linearGradient>
+
+    <filter id="wordmarkGlow" x="90" y="130" width="350" height="260" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0B1220" flood-opacity="0.36"/>
+    </filter>
   </defs>
-  <rect width="512" height="512" rx="120" fill="url(#jalsaModernBg)"/>
-  <!-- Modern geometric Arabic wordmark: ج ل س ة -->
-  <!-- Baseline connector from Jeem through Lam & Seen to Ta Marbuta -->
-  <path d="M168 292H392" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round"/>
-  <!-- Jeem head (right) -->
-  <path d="M332 238C346 220 374 220 392 240L404 256C386 274 358 292 330 292" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Lam vertical stem -->
-  <path d="M300 162V292" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round"/>
-  <!-- Seen three clean geometric teeth -->
-  <path d="M262 254V292M230 254V292M198 254V292" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round"/>
-  <!-- Ta Marbuta loop (left) -->
-  <circle cx="144" cy="264" r="28" stroke="#FFFFFF" stroke-width="24"/>
-  <!-- Two dots of Ta Marbuta -->
-  <circle cx="128" cy="202" r="12" fill="#FFFFFF"/>
-  <circle cx="160" cy="202" r="12" fill="#FFFFFF"/>
-  <!-- Vibrant Coral Jeem dot -->
-  <circle cx="368" cy="346" r="20" fill="#FF5E3A"/>
+
+  <!-- Outer Rounded Cover Card -->
+  <rect width="512" height="512" rx="120" fill="url(#jalsaThemeBase)"/>
+  <rect width="512" height="512" rx="120" fill="url(#bloomSky)"/>
+  <rect width="512" height="512" rx="120" fill="url(#bloomPlum)"/>
+  <rect width="512" height="512" rx="120" fill="url(#bloomOliveGold)"/>
+  <rect width="512" height="512" rx="120" fill="url(#bloomNavyShadow)"/>
+  <rect x="6" y="6" width="500" height="500" rx="114" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="4"/>
+
+  <!-- Exact signature geometric Arabic wordmark: جلسة -->
+  <g filter="url(#wordmarkGlow)">
+    <path d="M168 292H392" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round"/>
+    <path d="M332 238C346 220 374 220 392 240L404 256C386 274 358 292 330 292" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M300 162V292" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round"/>
+    <path d="M262 254V292M230 254V292M198 254V292" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round"/>
+    <circle cx="144" cy="264" r="28" stroke="#FFFFFF" stroke-width="24"/>
+    <circle cx="128" cy="202" r="12" fill="#FFFFFF"/>
+    <circle cx="160" cy="202" r="12" fill="#FFFFFF"/>
+    <circle cx="368" cy="346" r="21" fill="url(#jalsaDotGrad)" stroke="#FFFFFF" stroke-width="4" stroke-opacity="0.85"/>
+  </g>
 </svg>
