@@ -1,0 +1,198 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwnerAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'zayedzayed305305@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSessionId(id) {
+      return id is string &&
+        id.size() >= 8 &&
+        id.size() <= 64 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateId(dateId) {
+      return dateId is string &&
+        dateId.size() == 10 &&
+        dateId.matches('^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isValidPlatform(val) {
+      return val is string && val in ['android', 'ios', 'desktop'];
+    }
+
+    function isValidDisplayMode(val) {
+      return val is string && val in ['browser', 'standalone'];
+    }
+
+    function isValidGame(val) {
+      return val is string && val in ['home', 'bara-alsalfa', 'secret-word', 'charades', 'mafia'];
+    }
+
+    function isInitCounter(val) {
+      return val is int && val >= 0 && val <= 1;
+    }
+
+    function isStepCounter(nextVal, prevVal) {
+      return nextVal is int &&
+        prevVal is int &&
+        nextVal >= prevVal &&
+        nextVal <= prevVal + 1;
+    }
+
+    function summaryKeys() {
+      return [
+        'totalVisits',
+        'uniqueDevices',
+        'appInstalls',
+        'standaloneOpens',
+        'androidCount',
+        'iosCount',
+        'desktopCount',
+        'gameBaraAlsalfa',
+        'gameSecretWord',
+        'gameCharades',
+        'gameMafia',
+        'updatedAt'
+      ];
+    }
+
+    function isValidSummaryCreate(data) {
+      return data.keys().hasAll(summaryKeys()) &&
+        data.keys().hasOnly(summaryKeys()) &&
+        isInitCounter(data.totalVisits) &&
+        isInitCounter(data.uniqueDevices) &&
+        isInitCounter(data.appInstalls) &&
+        isInitCounter(data.standaloneOpens) &&
+        isInitCounter(data.androidCount) &&
+        isInitCounter(data.iosCount) &&
+        isInitCounter(data.desktopCount) &&
+        isInitCounter(data.gameBaraAlsalfa) &&
+        isInitCounter(data.gameSecretWord) &&
+        isInitCounter(data.gameCharades) &&
+        isInitCounter(data.gameMafia) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSummaryUpdate(nextData, prevData) {
+      return nextData.keys().hasAll(summaryKeys()) &&
+        nextData.keys().hasOnly(summaryKeys()) &&
+        isStepCounter(nextData.totalVisits, prevData.totalVisits) &&
+        isStepCounter(nextData.uniqueDevices, prevData.uniqueDevices) &&
+        isStepCounter(nextData.appInstalls, prevData.appInstalls) &&
+        isStepCounter(nextData.standaloneOpens, prevData.standaloneOpens) &&
+        isStepCounter(nextData.androidCount, prevData.androidCount) &&
+        isStepCounter(nextData.iosCount, prevData.iosCount) &&
+        isStepCounter(nextData.desktopCount, prevData.desktopCount) &&
+        isStepCounter(nextData.gameBaraAlsalfa, prevData.gameBaraAlsalfa) &&
+        isStepCounter(nextData.gameSecretWord, prevData.gameSecretWord) &&
+        isStepCounter(nextData.gameCharades, prevData.gameCharades) &&
+        isStepCounter(nextData.gameMafia, prevData.gameMafia) &&
+        nextData.updatedAt == request.time;
+    }
+
+    function dailyKeys() {
+      return [
+        'date',
+        'visits',
+        'uniqueDevices',
+        'installs',
+        'standaloneOpens',
+        'gameBaraAlsalfa',
+        'gameSecretWord',
+        'gameCharades',
+        'gameMafia',
+        'updatedAt'
+      ];
+    }
+
+    function isValidDailyCreate(data, dateId) {
+      return data.keys().hasAll(dailyKeys()) &&
+        data.keys().hasOnly(dailyKeys()) &&
+        data.date == dateId &&
+        isInitCounter(data.visits) &&
+        isInitCounter(data.uniqueDevices) &&
+        isInitCounter(data.installs) &&
+        isInitCounter(data.standaloneOpens) &&
+        isInitCounter(data.gameBaraAlsalfa) &&
+        isInitCounter(data.gameSecretWord) &&
+        isInitCounter(data.gameCharades) &&
+        isInitCounter(data.gameMafia) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidDailyUpdate(nextData, prevData) {
+      return nextData.keys().hasAll(dailyKeys()) &&
+        nextData.keys().hasOnly(dailyKeys()) &&
+        nextData.date == prevData.date &&
+        isStepCounter(nextData.visits, prevData.visits) &&
+        isStepCounter(nextData.uniqueDevices, prevData.uniqueDevices) &&
+        isStepCounter(nextData.installs, prevData.installs) &&
+        isStepCounter(nextData.standaloneOpens, prevData.standaloneOpens) &&
+        isStepCounter(nextData.gameBaraAlsalfa, prevData.gameBaraAlsalfa) &&
+        isStepCounter(nextData.gameSecretWord, prevData.gameSecretWord) &&
+        isStepCounter(nextData.gameCharades, prevData.gameCharades) &&
+        isStepCounter(nextData.gameMafia, prevData.gameMafia) &&
+        nextData.updatedAt == request.time;
+    }
+
+    function isValidPresence(data, sessionId) {
+      return data.keys().hasAll(['sessionId', 'platform', 'displayMode', 'game', 'lastSeen']) &&
+        data.keys().hasOnly(['sessionId', 'platform', 'displayMode', 'game', 'lastSeen']) &&
+        data.sessionId == sessionId &&
+        isValidPlatform(data.platform) &&
+        isValidDisplayMode(data.displayMode) &&
+        isValidGame(data.game) &&
+        data.lastSeen == request.time;
+    }
+
+    match /test/connection {
+      allow get: if isOwnerAdmin();
+      allow list, write: if false;
+    }
+
+    match /metrics/{docId} {
+      allow get: if docId == 'summary' && isOwnerAdmin();
+      allow list: if false;
+      allow create: if docId == 'summary' && isValidSummaryCreate(incoming());
+      allow update: if docId == 'summary' && resource != null && isValidSummaryUpdate(incoming(), existing());
+      allow delete: if false;
+    }
+
+    match /daily/{dateId} {
+      allow get: if isValidDateId(dateId) && isOwnerAdmin();
+      allow list: if isOwnerAdmin();
+      allow create: if isValidDateId(dateId) && isValidDailyCreate(incoming(), dateId);
+      allow update: if isValidDateId(dateId) && resource != null && isValidDailyUpdate(incoming(), existing());
+      allow delete: if false;
+    }
+
+    match /presence/{sessionId} {
+      allow get: if isValidSessionId(sessionId) && isOwnerAdmin();
+      allow list: if isOwnerAdmin();
+      allow create, update: if isValidSessionId(sessionId) && isValidPresence(incoming(), sessionId);
+      allow delete: if isValidSessionId(sessionId) && isOwnerAdmin();
+    }
+  }
+}

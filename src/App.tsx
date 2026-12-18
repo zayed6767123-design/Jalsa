@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Gamepad2,
@@ -13,6 +13,7 @@ import { APP_VERSION } from './data/version';
 import { AppLanguage, AppSettings, GameId, Player, TabId } from './types/game';
 import { soundFX } from './utils/sound';
 import { setSpeechPreferences } from './utils/speech';
+import { initTelemetry, recordGameOpen, setPresenceGame } from './utils/telemetry';
 import {
   BaraAlSalfa3DArt,
   Charades3DArt,
@@ -21,6 +22,7 @@ import {
   Trophy3DArt,
 } from './components/GameIllustrations';
 import { CountryBackdrop } from './components/CountryBackdrop';
+import { AdminStatsModal } from './components/AdminStatsModal';
 import { BrowserLaunchPrompt } from './components/BrowserLaunchPrompt';
 import { GamesGuideModal } from './components/GamesGuideModal';
 import { JalsaLogo } from './components/JalsaLogo';
@@ -75,6 +77,9 @@ export default function App() {
   const [openedGames, setOpenedGames] = useState<Partial<Record<GameId, boolean>>>({});
   const [activeSessionMap, setActiveSessionMap] = useState<Partial<Record<GameId, boolean>>>({});
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [showOwnerVault, setShowOwnerVault] = useState(false);
+  const secretTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+  const secretHoldTimerRef = useRef<number | null>(null);
   const [showLaunchPrompt, setShowLaunchPrompt] = useState<boolean>(() => {
     if (detectStandaloneMode()) return false;
     try {
@@ -143,6 +148,20 @@ export default function App() {
     }
   }, [settings]);
 
+  useEffect(() => {
+    const cleanup = initTelemetry();
+    return () => {
+      cleanup();
+      if (secretHoldTimerRef.current !== null) {
+        window.clearTimeout(secretHoldTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    setPresenceGame(activeTab === 'home' && activeGame ? activeGame : 'home');
+  }, [activeTab, activeGame]);
+
   const handleAddPlayer = (name: string) => {
     setPlayers((prev) => [
       ...prev,
@@ -185,6 +204,7 @@ export default function App() {
 
   const openGame = (id: GameId) => {
     soundFX.tap(settings.soundEnabled);
+    recordGameOpen(id);
     setOpenedGames((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
     setActiveGame(id);
     setActiveTab('home');
@@ -619,10 +639,53 @@ export default function App() {
         )}
 
         <footer
-          className="mt-8 pb-1 text-center text-[11px] font-semibold text-[var(--text-muted)] opacity-70 tracking-wide tabular-nums"
+          className="mt-8 pb-1 text-center text-[11px] font-semibold text-[var(--text-muted)] opacity-70 tracking-wide tabular-nums select-none"
           dir="ltr"
         >
-          {APP_VERSION}
+          <span
+            onClick={() => {
+              const now = Date.now();
+              if (now - secretTapRef.current.lastAt > 2500) {
+                secretTapRef.current = { count: 1, lastAt: now };
+              } else {
+                secretTapRef.current = { count: secretTapRef.current.count + 1, lastAt: now };
+              }
+              if (secretTapRef.current.count >= 5) {
+                secretTapRef.current = { count: 0, lastAt: 0 };
+                setShowOwnerVault(true);
+              }
+            }}
+            onPointerDown={() => {
+              if (secretHoldTimerRef.current !== null) {
+                window.clearTimeout(secretHoldTimerRef.current);
+              }
+              secretHoldTimerRef.current = window.setTimeout(() => {
+                secretHoldTimerRef.current = null;
+                setShowOwnerVault(true);
+              }, 1200);
+            }}
+            onPointerUp={() => {
+              if (secretHoldTimerRef.current !== null) {
+                window.clearTimeout(secretHoldTimerRef.current);
+                secretHoldTimerRef.current = null;
+              }
+            }}
+            onPointerCancel={() => {
+              if (secretHoldTimerRef.current !== null) {
+                window.clearTimeout(secretHoldTimerRef.current);
+                secretHoldTimerRef.current = null;
+              }
+            }}
+            onPointerLeave={() => {
+              if (secretHoldTimerRef.current !== null) {
+                window.clearTimeout(secretHoldTimerRef.current);
+                secretHoldTimerRef.current = null;
+              }
+            }}
+            className="inline-block px-5 py-2"
+          >
+            {APP_VERSION}
+          </span>
         </footer>
       </main>
 
@@ -642,6 +705,12 @@ export default function App() {
         soundEnabled={settings.soundEnabled}
         onClose={() => setShowGuideModal(false)}
         onSelectGame={(id) => openGame(id)}
+      />
+
+      <AdminStatsModal
+        open={showOwnerVault}
+        language={lang}
+        onClose={() => setShowOwnerVault(false)}
       />
 
       {/* Mobile Fixed Bottom Navigation Bar */}

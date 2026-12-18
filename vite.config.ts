@@ -17,7 +17,10 @@ function jalsaCodeProtectionPlugin(): Plugin {
         // Never modify workbox runtime chunks
         if (fileName.includes('workbox')) continue;
 
-        const isVendor = fileName.includes('vendor') || fileName.includes('rolldown-runtime');
+        const isVendor =
+          fileName.includes('vendor') ||
+          fileName.includes('firebase') ||
+          fileName.includes('rolldown-runtime');
         const obfuscated = JavaScriptObfuscator.obfuscate(
           chunk.code,
           isVendor
@@ -194,6 +197,9 @@ export default defineConfig(() => {
       rolldownOptions: {
         output: {
           manualChunks(id) {
+            if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+              return 'firebase';
+            }
             if (
               id.includes('node_modules/react') ||
               id.includes('node_modules/react-dom') ||

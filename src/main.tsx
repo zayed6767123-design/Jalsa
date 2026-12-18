@@ -7,6 +7,7 @@ import '@fontsource/ibm-plex-sans-arabic/700.css';
 import '@fontsource/readex-pro/600.css';
 import '@fontsource/readex-pro/700.css';
 import App from './App.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
 
 // Capture Chrome/Android install prompt as early as possible before React mounts
@@ -69,4 +70,8 @@ registerSW({
   },
 });
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
+);

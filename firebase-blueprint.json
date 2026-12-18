@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "AnalyticsSummary": {
+      "title": "AnalyticsSummary",
+      "description": "Global aggregate visit, install, device, and game play counters for Jalsa.",
+      "type": "object",
+      "properties": {
+        "totalVisits": { "type": "integer", "description": "Total recorded visits" },
+        "uniqueDevices": { "type": "integer", "description": "Estimated unique devices" },
+        "appInstalls": { "type": "integer", "description": "PWA appinstalled events" },
+        "standaloneOpens": { "type": "integer", "description": "Launches from installed home screen icon" },
+        "androidCount": { "type": "integer", "description": "Visits from Android devices" },
+        "iosCount": { "type": "integer", "description": "Visits from iOS devices" },
+        "desktopCount": { "type": "integer", "description": "Visits from Desktop devices" },
+        "gameBaraAlsalfa": { "type": "integer", "description": "Rounds/opens of Bara Al-Salfa" },
+        "gameSecretWord": { "type": "integer", "description": "Rounds/opens of Secret Word" },
+        "gameCharades": { "type": "integer", "description": "Rounds/opens of Charades" },
+        "gameMafia": { "type": "integer", "description": "Rounds/opens of Mafia" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of latest update" }
+      },
+      "required": [
+        "totalVisits",
+        "uniqueDevices",
+        "appInstalls",
+        "standaloneOpens",
+        "androidCount",
+        "iosCount",
+        "desktopCount",
+        "gameBaraAlsalfa",
+        "gameSecretWord",
+        "gameCharades",
+        "gameMafia",
+        "updatedAt"
+      ]
+    },
+    "DailyMetric": {
+      "title": "DailyMetric",
+      "description": "Per-day visit, install, and game popularity counters keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "pattern": "^20[2-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$", "maxLength": 10 },
+        "visits": { "type": "integer" },
+        "uniqueDevices": { "type": "integer" },
+        "installs": { "type": "integer" },
+        "standaloneOpens": { "type": "integer" },
+        "gameBaraAlsalfa": { "type": "integer" },
+        "gameSecretWord": { "type": "integer" },
+        "gameCharades": { "type": "integer" },
+        "gameMafia": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "date",
+        "visits",
+        "uniqueDevices",
+        "installs",
+        "standaloneOpens",
+        "gameBaraAlsalfa",
+        "gameSecretWord",
+        "gameCharades",
+        "gameMafia",
+        "updatedAt"
+      ]
+    },
+    "LivePresence": {
+      "title": "LivePresence",
+      "description": "Ephemeral session heartbeat document for real-time active user counting.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "enum": ["android", "ios", "desktop"] },
+        "displayMode": { "type": "string", "enum": ["browser", "standalone"] },
+        "game": { "type": "string", "enum": ["home", "bara-alsalfa", "secret-word", "charades", "mafia"] },
+        "lastSeen": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "platform", "displayMode", "game", "lastSeen"]
+    }
+  },
+  "firestore": {
+    "/metrics/summary": {
+      "schema": { "$ref": "#/entities/AnalyticsSummary" },
+      "description": "Single global aggregate counters document readable only by the verified owner admin."
+    },
+    "/daily/{dateId}": {
+      "schema": { "$ref": "#/entities/DailyMetric" },
+      "description": "Daily rollup counters indexed by YYYY-MM-DD readable only by the verified owner admin."
+    },
+    "/presence/{sessionId}": {
+      "schema": { "$ref": "#/entities/LivePresence" },
+      "description": "Active visitor heartbeat sessions readable only by the verified owner admin."
+    }
+  }
+}
