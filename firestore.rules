@@ -47,7 +47,7 @@ service cloud.firestore {
     }
 
     function isValidGame(val) {
-      return val is string && val in ['home', 'bara-alsalfa', 'secret-word', 'charades', 'mafia'];
+      return val is string && val in ['home', 'bara-alsalfa', 'secret-word', 'charades', 'mafia', 'left'];
     }
 
     function isInitCounter(val) {

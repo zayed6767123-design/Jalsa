@@ -1,12 +1,13 @@
 import { FirebaseError } from 'firebase/app';
 import { doc, increment, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { detectIOSDevice, detectStandaloneMode } from '../hooks/usePWAInstall';
 import { OperationType, db, handleFirestoreError, testConnection } from '../lib/firebase';
 import { GameId } from '../types/game';
 
 export type TelemetryPlatform = 'android' | 'ios' | 'desktop';
 export type TelemetryDisplayMode = 'browser' | 'standalone';
-export type TelemetryGame = 'home' | GameId;
+export type TelemetryGame = 'home' | GameId | 'left';
 
 const STORAGE_KEYS = {
   deviceId: 'jalsa_anon_device_id_v1',
@@ -33,7 +34,7 @@ interface PendingCounterBatch {
   gameMafia: number;
 }
 
-const HEARTBEAT_MS = 45_000;
+const HEARTBEAT_MS = 25_000;
 
 let initialized = false;
 let currentGame: TelemetryGame = 'home';
@@ -41,6 +42,7 @@ let heartbeatTimer: number | null = null;
 let flushing = false;
 let flushAgainRequested = false;
 let memorySessionId: string | null = null;
+let lastPresenceState: 'active' | 'left' | null = null;
 
 function generateRandomId(prefix: string): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
@@ -433,12 +435,14 @@ export async function flushTelemetryQueue(): Promise<void> {
   }
 }
 
-async function sendPresencePing(): Promise<void> {
+async function sendPresencePing(force = false): Promise<void> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  if (!force && lastPresenceState === 'active' && document.visibilityState !== 'visible') return;
 
   const sessionId = getOrCreateSessionId();
   const path = `presence/${sessionId}`;
+  lastPresenceState = 'active';
   try {
     await setDoc(doc(db, 'presence', sessionId), {
       sessionId,
@@ -457,19 +461,75 @@ async function sendPresencePing(): Promise<void> {
   }
 }
 
+function sendPresenceLeave(): void {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+  if (lastPresenceState === 'left') return;
+  lastPresenceState = 'left';
+
+  const sessionId = getOrCreateSessionId();
+  const platform = detectPlatform();
+  const displayMode = detectDisplayMode();
+
+  const docName = `projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents/presence/${sessionId}`;
+  const commitUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents:commit?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
+
+  try {
+    void fetch(commitUrl, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        writes: [
+          {
+            update: {
+              name: docName,
+              fields: {
+                sessionId: { stringValue: sessionId },
+                platform: { stringValue: platform },
+                displayMode: { stringValue: displayMode },
+                game: { stringValue: 'left' },
+              },
+            },
+            updateTransforms: [
+              {
+                fieldPath: 'lastSeen',
+                setToServerValue: 'REQUEST_TIME',
+              },
+            ],
+          },
+        ],
+      }),
+    }).catch(() => {});
+  } catch {
+    // Ignore keepalive transport failures
+  }
+
+  try {
+    void setDoc(doc(db, 'presence', sessionId), {
+      sessionId,
+      platform,
+      displayMode,
+      game: 'left',
+      lastSeen: serverTimestamp(),
+    }).catch(() => {});
+  } catch {
+    // Ignore unload write failures
+  }
+}
+
 function scheduleHeartbeat(): void {
   if (heartbeatTimer !== null) {
     window.clearInterval(heartbeatTimer);
   }
   heartbeatTimer = window.setInterval(() => {
-    void sendPresencePing();
+    void sendPresencePing(true);
   }, HEARTBEAT_MS);
 }
 
 export function setPresenceGame(game: TelemetryGame): void {
   if (currentGame === game) return;
   currentGame = game;
-  void sendPresencePing();
+  void sendPresencePing(true);
 }
 
 export function recordGameOpen(gameId: GameId): void {
@@ -515,6 +575,7 @@ export function initTelemetry(): () => void {
   getOrCreateDeviceId();
   getOrCreateSessionId();
 
+  const isStandalone = detectDisplayMode() === 'standalone';
   let alreadyVisitedSession = false;
   try {
     alreadyVisitedSession = sessionStorage.getItem(STORAGE_KEYS.sessionVisited) === '1';
@@ -525,9 +586,20 @@ export function initTelemetry(): () => void {
     alreadyVisitedSession = false;
   }
 
+  let standaloneFirstInstall = false;
+  if (isStandalone) {
+    try {
+      if (localStorage.getItem(STORAGE_KEYS.installCounted) !== '1') {
+        localStorage.setItem(STORAGE_KEYS.installCounted, '1');
+        standaloneFirstInstall = true;
+      }
+    } catch {
+      standaloneFirstInstall = false;
+    }
+  }
+
   if (!alreadyVisitedSession) {
     const platform = detectPlatform();
-    const isStandalone = detectDisplayMode() === 'standalone';
     let isUniqueDevice = false;
 
     try {
@@ -543,34 +615,54 @@ export function initTelemetry(): () => void {
       dateId: getAsciiDateId(),
       totalVisits: 1,
       uniqueDevices: isUniqueDevice ? 1 : 0,
+      appInstalls: standaloneFirstInstall ? 1 : 0,
       standaloneOpens: isStandalone ? 1 : 0,
       androidCount: platform === 'android' ? 1 : 0,
       iosCount: platform === 'ios' ? 1 : 0,
       desktopCount: platform === 'desktop' ? 1 : 0,
     });
+  } else if (standaloneFirstInstall) {
+    enqueueBatch({
+      dateId: getAsciiDateId(),
+      appInstalls: 1,
+    });
   }
 
   void flushTelemetryQueue();
-  void sendPresencePing();
+  void sendPresencePing(true);
   scheduleHeartbeat();
 
   const onOnline = () => {
     void flushTelemetryQueue();
-    void sendPresencePing();
+    void sendPresencePing(true);
   };
 
   const onVisibilityChange = () => {
     if (document.visibilityState === 'visible') {
       void flushTelemetryQueue();
-      void sendPresencePing();
+      void sendPresencePing(true);
+    } else if (document.visibilityState === 'hidden') {
+      sendPresenceLeave();
     }
+  };
+
+  const onPageHide = () => {
+    sendPresenceLeave();
   };
 
   const onAppInstalled = () => {
     recordAppInstall();
   };
 
+  const onFocus = () => {
+    void flushTelemetryQueue();
+    void sendPresencePing(true);
+  };
+
   window.addEventListener('online', onOnline);
+  window.addEventListener('focus', onFocus);
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('beforeunload', onPageHide);
   window.addEventListener('appinstalled', onAppInstalled);
   document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -581,6 +673,9 @@ export function initTelemetry(): () => void {
       heartbeatTimer = null;
     }
     window.removeEventListener('online', onOnline);
+    window.removeEventListener('focus', onFocus);
+    window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('beforeunload', onPageHide);
     window.removeEventListener('appinstalled', onAppInstalled);
     document.removeEventListener('visibilitychange', onVisibilityChange);
   };

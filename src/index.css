@@ -22,6 +22,7 @@
 
   html {
     font-family: var(--font-sans);
+    font-synthesis: none;
     scroll-behavior: smooth;
     overscroll-behavior: none;
     touch-action: pan-x pan-y;
@@ -68,6 +69,11 @@
 
 .font-display-ar {
   font-family: var(--font-display);
+}
+
+.font-extrabold,
+.font-black {
+  font-weight: 700;
 }
 
 .tabular-nums {

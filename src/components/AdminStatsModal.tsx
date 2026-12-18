@@ -1,6 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { FirebaseError } from 'firebase/app';
+import {
+  User,
+  onAuthStateChanged,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import {
   Timestamp,
   collection,
@@ -13,15 +21,19 @@ import {
 } from 'firebase/firestore';
 import {
   Activity,
-  BarChart3,
   Calendar,
   Download,
+  Eye,
+  EyeOff,
   Gamepad2,
   Globe,
+  KeyRound,
   Lock,
   LogIn,
   LogOut,
+  MailCheck,
   Monitor,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -77,7 +89,7 @@ interface PresenceDoc {
   sessionId: string;
   platform: 'android' | 'ios' | 'desktop';
   displayMode: 'browser' | 'standalone';
-  game: 'home' | 'bara-alsalfa' | 'secret-word' | 'charades' | 'mafia';
+  game: 'home' | 'bara-alsalfa' | 'secret-word' | 'charades' | 'mafia' | 'left';
   lastSeenMs: number;
 }
 
@@ -96,12 +108,18 @@ const EMPTY_SUMMARY: SummaryMetrics = {
   updatedAt: null,
 };
 
+const LIVE_WINDOW_MS = 75_000;
+
 export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language, onClose }) => {
   const isEn = language === 'en';
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
+  const [verificationSent, setVerificationSent] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -137,15 +155,14 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
     return unsubscribe;
   }, [open]);
 
-  const isVerifiedOwner = Boolean(
-    user && user.email === OWNER_EMAIL && user.emailVerified === true
-  );
+  const isOwnerEmail = Boolean(user && user.email === OWNER_EMAIL);
+  const isVerifiedOwner = Boolean(isOwnerEmail && user?.emailVerified === true);
 
   useEffect(() => {
     if (!open || !isVerifiedOwner) return;
     const timer = window.setInterval(() => {
       setClockMs(Date.now());
-    }, 15_000);
+    }, 5_000);
     return () => window.clearInterval(timer);
   }, [open, isVerifiedOwner]);
 
@@ -165,7 +182,7 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
           setSummary(EMPTY_SUMMARY);
           return;
         }
-        const d = snap.data();
+        const d = snap.data({ serverTimestamps: 'estimate' });
         setSummary({
           totalVisits: Number(d.totalVisits || 0),
           uniqueDevices: Number(d.uniqueDevices || 0),
@@ -191,7 +208,7 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
     );
 
     const dailyPath = 'daily';
-    const dailyQuery = query(collection(db, dailyPath), orderBy('date', 'desc'), limit(14));
+    const dailyQuery = query(collection(db, dailyPath), orderBy('date', 'desc'), limit(7));
     const unsubDaily = onSnapshot(
       dailyQuery,
       (snap) => {
@@ -221,7 +238,7 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
     );
 
     const presencePath = 'presence';
-    const cutoff = Timestamp.fromMillis(Date.now() - 120_000);
+    const cutoff = Timestamp.fromMillis(Date.now() - LIVE_WINDOW_MS);
     const presenceQuery = query(
       collection(db, presencePath),
       where('lastSeen', '>=', cutoff),
@@ -231,7 +248,7 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
       presenceQuery,
       (snap) => {
         const items: PresenceDoc[] = snap.docs.map((item) => {
-          const d = item.data();
+          const d = item.data({ serverTimestamps: 'estimate' });
           const ts = d.lastSeen instanceof Timestamp ? d.lastSeen.toMillis() : Date.now();
           return {
             sessionId: String(d.sessionId || item.id),
@@ -261,8 +278,8 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
   }, [open, authReady, isVerifiedOwner]);
 
   const activePresence = useMemo(() => {
-    const threshold = clockMs - 95_000;
-    return presenceList.filter((item) => item.lastSeenMs >= threshold);
+    const threshold = clockMs - LIVE_WINDOW_MS;
+    return presenceList.filter((item) => item.game !== 'left' && item.lastSeenMs >= threshold);
   }, [presenceList, clockMs]);
 
   const todayId = useMemo(() => getAsciiDateId(), []);
@@ -277,19 +294,90 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes('popup-closed-by-user')) {
+      const code = error instanceof FirebaseError ? error.code : '';
+      if (code === 'auth/unauthorized-domain') {
+        setAuthMessage(
+          isEn
+            ? 'Google Sign-In only works on the authorized preview link.'
+            : 'تسجيل الدخول بحساب Google يعمل فقط من رابط المعاينة المعتمد.'
+        );
+      } else if (code === 'auth/popup-closed-by-user') {
         setAuthMessage(isEn ? 'Sign-in popup was closed.' : 'تم إغلاق نافذة تسجيل الدخول.');
-      } else if (msg.includes('popup-blocked')) {
+      } else if (code === 'auth/popup-blocked') {
         setAuthMessage(
           isEn
             ? 'Browser blocked the sign-in popup. Please allow popups and retry.'
-            : 'المتصفح حجب نافذة تسجيل الدخول. اسمح بالنوافذ المنبثقة وجرب مرة ثانية.'
+            : 'المتصفح منع النافذة المنبثقة. اسمح بالنوافذ وجرب مرة ثانية.'
         );
       } else {
         setAuthMessage(
-          isEn ? 'Could not sign in right now. Check connection.' : 'تعذر تسجيل الدخول حالياً، تأكد من الاتصال.'
+          isEn
+            ? 'Could not sign in right now. Check connection.'
+            : 'تعذر تسجيل الدخول حالياً، تأكد من الاتصال.'
         );
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handlePasswordSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = password.trim();
+    if (!trimmed) {
+      setAuthMessage(isEn ? 'Enter the owner password.' : 'اكتب كلمة المرور أولاً.');
+      return;
+    }
+
+    setAuthMessage(null);
+    setAuthBusy(true);
+    try {
+      await signInWithEmailAndPassword(auth, OWNER_EMAIL, trimmed);
+      setPassword('');
+    } catch (error) {
+      const code = error instanceof FirebaseError ? error.code : '';
+      if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        setAuthMessage(
+          isEn ? 'Incorrect password.' : 'كلمة المرور غير صحيحة أو الحساب غير مضاف بعد.'
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthMessage(
+          isEn
+            ? 'Password login is disabled. Use Google Sign-In above.'
+            : 'الدخول بكلمة المرور غير مفعل، استخدم زر Google بالأعلى.'
+        );
+      } else {
+        setAuthMessage(
+          isEn ? 'Could not sign in right now.' : 'تعذر تسجيل الدخول حالياً.'
+        );
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSendVerification = async () => {
+    if (!auth.currentUser) return;
+    setAuthBusy(true);
+    setAuthMessage(null);
+    try {
+      await sendEmailVerification(auth.currentUser);
+      setVerificationSent(true);
+    } catch {
+      setAuthMessage(isEn ? 'Could not send verification email.' : 'تعذر إرسال رابط التأكيد.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleReloadUser = async () => {
+    if (!auth.currentUser) return;
+    setAuthBusy(true);
+    try {
+      await auth.currentUser.reload();
+      setUser(auth.currentUser);
+      if (auth.currentUser.emailVerified) {
+        setVerificationSent(false);
       }
     } finally {
       setAuthBusy(false);
@@ -301,6 +389,8 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
     try {
       await signOut(auth);
       setAuthMessage(null);
+      setVerificationSent(false);
+      setPassword('');
     } finally {
       setAuthBusy(false);
     }
@@ -308,10 +398,23 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
 
   if (!open || typeof document === 'undefined') return null;
 
-  const totalPlatformCount = Math.max(
-    1,
-    summary.androidCount + summary.iosCount + summary.desktopCount
-  );
+  const liveStandaloneCount = activePresence.filter((p) => p.displayMode === 'standalone').length;
+  const liveBrowserCount = activePresence.filter((p) => p.displayMode === 'browser').length;
+
+  const todayVisitsTotal = todayStats?.visits || 0;
+  const todayAppOpens = todayStats?.standaloneOpens || 0;
+  const todayWebVisits = Math.max(0, todayVisitsTotal - todayAppOpens);
+  const todayInstalls = todayStats?.installs || 0;
+
+  const totalAppOpens = summary.standaloneOpens;
+  const totalWebVisits = Math.max(0, summary.totalVisits - summary.standaloneOpens);
+
+  const liveGameCounts = {
+    'bara-alsalfa': activePresence.filter((p) => p.game === 'bara-alsalfa').length,
+    mafia: activePresence.filter((p) => p.game === 'mafia').length,
+    'secret-word': activePresence.filter((p) => p.game === 'secret-word').length,
+    charades: activePresence.filter((p) => p.game === 'charades').length,
+  };
 
   const gamesRanking = [
     {
@@ -338,23 +441,12 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
 
   const topGameCount = Math.max(1, gamesRanking[0]?.count || 1);
 
-  const liveGameCounts = {
-    home: activePresence.filter((p) => p.game === 'home').length,
-    'bara-alsalfa': activePresence.filter((p) => p.game === 'bara-alsalfa').length,
-    mafia: activePresence.filter((p) => p.game === 'mafia').length,
-    'secret-word': activePresence.filter((p) => p.game === 'secret-word').length,
-    charades: activePresence.filter((p) => p.game === 'charades').length,
-  };
-
-  const liveStandaloneCount = activePresence.filter((p) => p.displayMode === 'standalone').length;
-  const liveBrowserCount = activePresence.filter((p) => p.displayMode === 'browser').length;
-
   return createPortal(
     <div
       className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs"
       dir={isEn ? 'ltr' : 'rtl'}
     >
-      <div className="w-full max-w-2xl max-h-[90dvh] rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-main)] shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-xl max-h-[90dvh] rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-main)] shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-card)] bg-[var(--bg-subtle)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -363,10 +455,10 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
             </div>
             <div className="min-w-0">
               <h2 className="font-display-ar text-base sm:text-lg font-extrabold truncate">
-                {isEn ? 'Owner Analytics Vault' : 'إحصائيات المالك السرية'}
+                {isEn ? 'Jalsa Live Stats' : 'إحصائيات جلسة المباشرة'}
               </h2>
               <p className="text-[11px] text-[var(--text-muted)] truncate">
-                {isEn ? 'Private live telemetry · Owner only' : 'بيانات مباشرة ومحمية للمالك فقط'}
+                {isEn ? 'Real-time owner dashboard' : 'أرقام حقيقية ومباشرة لك فقط'}
               </p>
             </div>
           </div>
@@ -401,15 +493,15 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
               <WifiOff className="w-4 h-4 shrink-0" />
               <span>
                 {isEn
-                  ? 'You are currently offline. Live stats need an internet connection.'
-                  : 'أنت الآن بدون إنترنت. عرض الإحصائيات المباشرة يحتاج اتصال بالشبكة.'}
+                  ? 'You are currently offline. Live stats need internet.'
+                  : 'أنت بدون إنترنت الآن، يلزم اتصال لعرض الأرقام المباشرة.'}
               </span>
             </div>
           )}
 
           {!authReady ? (
             <div className="py-12 text-center text-sm font-bold text-[var(--text-muted)]">
-              {isEn ? 'Checking access...' : 'جاري التحقق من الجلسة...'}
+              {isEn ? 'Checking access...' : 'جاري التحقق...'}
             </div>
           ) : !user ? (
             <div className="rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] p-6 text-center space-y-4">
@@ -418,34 +510,129 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
               </div>
               <div className="space-y-1.5">
                 <h3 className="font-display-ar text-lg font-extrabold">
-                  {isEn ? 'Owner Verification Required' : 'تسجيل دخول المالك'}
+                  {isEn ? 'Owner Sign In' : 'دخول المالك'}
                 </h3>
                 <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto leading-relaxed">
                   {isEn
-                    ? 'Only the verified owner account can read live visitor numbers, installs, and game statistics.'
-                    : 'هذه الصفحة مقفلة على حسابك فقط. سجل دخول بحساب Google المالك لعرض الزوار والتثبيتات والعداد المباشر.'}
+                    ? 'Sign in with your Google account to open your live dashboard.'
+                    : 'سجل دخول بحسابك لفتح لوحة الإحصائيات المباشرة.'}
                 </p>
               </div>
+
               {authMessage && (
-                <p className="text-xs font-bold text-rose-500">{authMessage}</p>
+                <p className="text-xs font-bold text-rose-500 max-w-sm mx-auto leading-relaxed">
+                  {authMessage}
+                </p>
               )}
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                disabled={authBusy || !isOnline}
-                className="btn-arcade mx-auto min-h-[46px] px-5 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-extrabold text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>
-                  {authBusy
-                    ? isEn
-                      ? 'Signing in...'
-                      : 'جاري تسجيل الدخول...'
-                    : isEn
-                      ? 'Sign in with Google'
-                      : 'تسجيل الدخول بحساب Google'}
-                </span>
-              </button>
+
+              <div className="max-w-xs mx-auto space-y-3">
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  disabled={authBusy || !isOnline}
+                  className="btn-arcade w-full min-h-[46px] px-5 rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)] font-extrabold text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>
+                    {authBusy && !showPasswordForm
+                      ? isEn
+                        ? 'Signing in...'
+                        : 'جاري الدخول...'
+                      : isEn
+                        ? 'Sign in with Google'
+                        : 'دخول بحساب Google'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPasswordForm((prev) => !prev);
+                    setAuthMessage(null);
+                  }}
+                  className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Or use password' : 'أو بكلمة المرور'}</span>
+                </button>
+
+                {showPasswordForm && (
+                  <form onSubmit={handlePasswordSignIn} className="space-y-2.5 pt-1">
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={isEn ? 'Enter password' : 'كلمة المرور'}
+                        autoComplete="current-password"
+                        dir="ltr"
+                        className="w-full min-h-[44px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] px-4 pe-11 text-sm font-bold text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        className="absolute inset-y-0 end-2 flex items-center justify-center px-2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={authBusy || !isOnline}
+                      className="btn-arcade-soft w-full min-h-[42px] px-4 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                    >
+                      {isEn ? 'Unlock' : 'دخول'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          ) : isOwnerEmail && !isVerifiedOwner ? (
+            <div className="rounded-3xl border-2 border-amber-500/40 bg-amber-500/10 p-6 text-center space-y-4">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-500/20 text-amber-500 flex items-center justify-center">
+                <MailCheck className="w-6 h-6" />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="font-display-ar text-lg font-extrabold">
+                  {isEn ? 'Confirm Email Once' : 'تأكيد البريد لمرة واحدة'}
+                </h3>
+                <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto leading-relaxed">
+                  {isEn
+                    ? `Verify ${OWNER_EMAIL} once via Gmail then refresh.`
+                    : `أكد بريدك (${OWNER_EMAIL}) عبر الرابط ثم اضغط تحديث.`}
+                </p>
+              </div>
+              {verificationSent && (
+                <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                  {isEn ? 'Link sent!' : 'تم إرسال الرابط لبريدك.'}
+                </p>
+              )}
+              {authMessage && <p className="text-xs font-bold text-rose-500">{authMessage}</p>}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSendVerification}
+                  disabled={authBusy}
+                  className="btn-arcade min-h-[42px] px-4 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                >
+                  {isEn ? 'Send Link' : 'إرسال الرابط'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleReloadUser}
+                  disabled={authBusy}
+                  className="btn-arcade-soft min-h-[42px] px-4 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Refresh' : 'تحديث'}</span>
+                </button>
+              </div>
             </div>
           ) : !isVerifiedOwner ? (
             <div className="rounded-3xl border-2 border-rose-500/40 bg-rose-500/10 p-6 text-center space-y-3">
@@ -453,26 +640,21 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <h3 className="font-display-ar text-lg font-extrabold text-rose-500">
-                {isEn ? 'Access Denied' : 'غير مصرح لهذا الحساب'}
+                {isEn ? 'Access Denied' : 'حساب غير مصرح'}
               </h3>
-              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                {isEn
-                  ? `Signed in as ${user.email || 'unknown'}. Database rules restrict analytics strictly to the app owner.`
-                  : `الحساب المسجل (${user.email || 'غير معروف'}) لا يملك صلاحية قراءة الإحصائيات.`}
-              </p>
               <button
                 type="button"
                 onClick={handleSignOut}
                 disabled={authBusy}
                 className="btn-arcade-soft mx-auto min-h-[42px] px-4 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-extrabold cursor-pointer"
               >
-                {isEn ? 'Switch Account' : 'تبديل الحساب'}
+                {isEn ? 'Sign Out' : 'خروج'}
               </button>
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Live Online Banner */}
-              <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 p-4 space-y-3">
+              {/* 1. RIGHT NOW (LIVE) */}
+              <div className="rounded-3xl border-2 border-emerald-500/45 bg-emerald-500/10 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <span className="relative flex h-3 w-3">
@@ -480,253 +662,262 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
                       <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
                     </span>
                     <div>
-                      <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
-                        <Activity className="w-3.5 h-3.5" />
-                        <span>{isEn ? 'Live Active Now' : 'المتواجدون الآن (مباشر)'}</span>
-                      </p>
+                      <h3 className="text-sm font-extrabold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                        <Activity className="w-4 h-4" />
+                        <span>{isEn ? 'Online Right Now' : 'حالياً الآن (مباشر)'}</span>
+                      </h3>
                       <p className="text-[11px] text-[var(--text-muted)]">
                         {isEn
-                          ? 'Active tabs/apps in the last 90 seconds'
-                          : 'أجهزة فاتحة الموقع أو التطبيق خلال آخر 90 ثانية'}
+                          ? 'Real devices open right now (drops when exited)'
+                          : 'الأجهزة المفتوحة الآن فعلياً (ينقص فوراً عند الخروج)'}
                       </p>
                     </div>
                   </div>
-                  <div className="text-3xl font-black tabular-nums text-emerald-600 dark:text-emerald-300">
+                  <div className="text-4xl font-black tabular-nums text-emerald-600 dark:text-emerald-300">
                     {activePresence.length}
                   </div>
                 </div>
 
-                {activePresence.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-emerald-500/20 text-[11px] font-bold">
-                    <span className="rounded-lg bg-[var(--bg-card)] px-2 py-1 border border-[var(--border-card)] tabular-nums">
-                      {isEn ? `App: ${liveStandaloneCount}` : `من التطبيق: ${liveStandaloneCount}`}
+                {/* Clear 2-way split: App vs Website right now */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-2xl border border-emerald-500/30 bg-[var(--bg-card)] p-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="text-xs font-extrabold">
+                        {isEn ? 'Inside App' : 'داخل التطبيق'}
+                      </span>
+                    </div>
+                    <span className="text-xl font-black tabular-nums text-emerald-600 dark:text-emerald-400">
+                      {liveStandaloneCount}
                     </span>
-                    <span className="rounded-lg bg-[var(--bg-card)] px-2 py-1 border border-[var(--border-card)] tabular-nums">
-                      {isEn ? `Web: ${liveBrowserCount}` : `من المتصفح: ${liveBrowserCount}`}
+                  </div>
+
+                  <div className="rounded-2xl border border-emerald-500/30 bg-[var(--bg-card)] p-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Globe className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                      <span className="text-xs font-extrabold">
+                        {isEn ? 'On Website' : 'داخل الموقع'}
+                      </span>
+                    </div>
+                    <span className="text-xl font-black tabular-nums text-[var(--accent)]">
+                      {liveBrowserCount}
                     </span>
+                  </div>
+                </div>
+
+                {/* Live games currently open */}
+                {(liveGameCounts.mafia > 0 ||
+                  liveGameCounts['bara-alsalfa'] > 0 ||
+                  liveGameCounts['secret-word'] > 0 ||
+                  liveGameCounts.charades > 0) && (
+                  <div className="flex flex-wrap gap-1.5 pt-1 text-[11px] font-bold">
                     {liveGameCounts.mafia > 0 && (
-                      <span className="rounded-lg bg-[var(--bg-card)] px-2 py-1 border border-[var(--border-card)] tabular-nums">
-                        {isEn ? `Mafia: ${liveGameCounts.mafia}` : `المافيا: ${liveGameCounts.mafia}`}
+                      <span className="rounded-lg bg-[var(--bg-card)] px-2.5 py-1 border border-[var(--border-card)] tabular-nums">
+                        {isEn
+                          ? `Playing Mafia: ${liveGameCounts.mafia}`
+                          : `يلعبون المافيا الآن: ${liveGameCounts.mafia}`}
                       </span>
                     )}
                     {liveGameCounts['bara-alsalfa'] > 0 && (
-                      <span className="rounded-lg bg-[var(--bg-card)] px-2 py-1 border border-[var(--border-card)] tabular-nums">
+                      <span className="rounded-lg bg-[var(--bg-card)] px-2.5 py-1 border border-[var(--border-card)] tabular-nums">
                         {isEn
-                          ? `Loop: ${liveGameCounts['bara-alsalfa']}`
-                          : `برا السالفة: ${liveGameCounts['bara-alsalfa']}`}
+                          ? `Playing Out of the Loop: ${liveGameCounts['bara-alsalfa']}`
+                          : `يلعبون برا السالفة الآن: ${liveGameCounts['bara-alsalfa']}`}
                       </span>
                     )}
                     {liveGameCounts['secret-word'] > 0 && (
-                      <span className="rounded-lg bg-[var(--bg-card)] px-2 py-1 border border-[var(--border-card)] tabular-nums">
+                      <span className="rounded-lg bg-[var(--bg-card)] px-2.5 py-1 border border-[var(--border-card)] tabular-nums">
                         {isEn
-                          ? `Word: ${liveGameCounts['secret-word']}`
-                          : `كلمة السر: ${liveGameCounts['secret-word']}`}
+                          ? `Playing Secret Word: ${liveGameCounts['secret-word']}`
+                          : `يلعبون كلمة السر الآن: ${liveGameCounts['secret-word']}`}
                       </span>
                     )}
                     {liveGameCounts.charades > 0 && (
-                      <span className="rounded-lg bg-[var(--bg-card)] px-2 py-1 border border-[var(--border-card)] tabular-nums">
+                      <span className="rounded-lg bg-[var(--bg-card)] px-2.5 py-1 border border-[var(--border-card)] tabular-nums">
                         {isEn
-                          ? `Charades: ${liveGameCounts.charades}`
-                          : `بدون كلام: ${liveGameCounts.charades}`}
+                          ? `Playing Charades: ${liveGameCounts.charades}`
+                          : `يلعبون بدون كلام الآن: ${liveGameCounts.charades}`}
                       </span>
                     )}
                   </div>
                 )}
               </div>
 
-              {/* Main KPI Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3 space-y-1">
-                  <div className="flex items-center justify-between text-[var(--text-muted)]">
-                    <span className="text-[11px] font-bold">
-                      {isEn ? 'Total Visits' : 'إجمالي الزيارات'}
-                    </span>
-                    <Globe className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  </div>
-                  <p className="text-2xl font-black tabular-nums">{summary.totalVisits}</p>
-                  {todayStats && (
-                    <p className="text-[10px] font-bold text-[var(--accent)] tabular-nums">
-                      {isEn ? `Today: +${todayStats.visits}` : `اليوم: +${todayStats.visits}`}
-                    </p>
-                  )}
+              {/* 2. TODAY */}
+              <div className="rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-extrabold flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-[var(--accent)]" />
+                    <span>{isEn ? 'Today' : 'إحصائيات اليوم'}</span>
+                  </h3>
+                  <span className="text-[11px] font-bold text-[var(--text-muted)]" dir="ltr">
+                    {todayId}
+                  </span>
                 </div>
 
-                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3 space-y-1">
-                  <div className="flex items-center justify-between text-[var(--text-muted)]">
-                    <span className="text-[11px] font-bold">
-                      {isEn ? 'Unique Devices' : 'أجهزة فريدة'}
-                    </span>
-                    <Users className="w-3.5 h-3.5 text-[var(--accent)]" />
-                  </div>
-                  <p className="text-2xl font-black tabular-nums">{summary.uniqueDevices}</p>
-                  {todayStats && (
-                    <p className="text-[10px] font-bold text-[var(--accent)] tabular-nums">
-                      {isEn
-                        ? `Today: +${todayStats.uniqueDevices}`
-                        : `اليوم: +${todayStats.uniqueDevices}`}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-3 text-center space-y-1">
+                    <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                      {isEn ? 'From App' : 'في التطبيق اليوم'}
                     </p>
-                  )}
-                </div>
+                    <p className="text-2xl font-black tabular-nums text-[var(--secondary)]">
+                      {todayAppOpens}
+                    </p>
+                  </div>
 
-                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3 space-y-1">
-                  <div className="flex items-center justify-between text-[var(--text-muted)]">
-                    <span className="text-[11px] font-bold">
-                      {isEn ? 'App Installs' : 'تثبيت التطبيق'}
-                    </span>
-                    <Download className="w-3.5 h-3.5 text-emerald-500" />
-                  </div>
-                  <p className="text-2xl font-black tabular-nums">{summary.appInstalls}</p>
-                  {todayStats && (
-                    <p className="text-[10px] font-bold text-emerald-500 tabular-nums">
-                      {isEn ? `Today: +${todayStats.installs}` : `اليوم: +${todayStats.installs}`}
+                  <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-3 text-center space-y-1">
+                    <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                      {isEn ? 'From Website' : 'في الموقع اليوم'}
                     </p>
-                  )}
-                </div>
+                    <p className="text-2xl font-black tabular-nums text-[var(--accent)]">
+                      {todayWebVisits}
+                    </p>
+                  </div>
 
-                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3 space-y-1">
-                  <div className="flex items-center justify-between text-[var(--text-muted)]">
-                    <span className="text-[11px] font-bold">
-                      {isEn ? 'App Launches' : 'فتح من الأيقونة'}
-                    </span>
-                    <Smartphone className="w-3.5 h-3.5 text-[var(--secondary)]" />
-                  </div>
-                  <p className="text-2xl font-black tabular-nums">{summary.standaloneOpens}</p>
-                  {todayStats && (
-                    <p className="text-[10px] font-bold text-[var(--secondary)] tabular-nums">
-                      {isEn
-                        ? `Today: +${todayStats.standaloneOpens}`
-                        : `اليوم: +${todayStats.standaloneOpens}`}
+                  <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-3 text-center space-y-1">
+                    <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                      {isEn ? 'Installed Today' : 'تثبيت اليوم'}
                     </p>
-                  )}
+                    <p className="text-2xl font-black tabular-nums text-emerald-500">
+                      {todayInstalls}
+                    </p>
+                  </div>
                 </div>
               </div>
 
-              {/* Platforms & Games */}
+              {/* 3. ALL-TIME TOTALS */}
+              <div className="rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] p-4 space-y-3">
+                <h3 className="text-sm font-extrabold flex items-center gap-2">
+                  <Users className="w-4 h-4 text-[var(--accent)]" />
+                  <span>{isEn ? 'All-Time Totals' : 'المجموع الكلي من البداية'}</span>
+                </h3>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-3 text-center space-y-1">
+                    <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                      {isEn ? 'App Opens' : 'فتح التطبيق'}
+                    </p>
+                    <p className="text-xl font-black tabular-nums text-[var(--secondary)]">
+                      {totalAppOpens}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-3 text-center space-y-1">
+                    <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                      {isEn ? 'Website Visits' : 'فتح الموقع'}
+                    </p>
+                    <p className="text-xl font-black tabular-nums text-[var(--accent)]">
+                      {totalWebVisits}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-3 text-center space-y-1">
+                    <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                      {isEn ? 'Total Installs' : 'تثبيت التطبيق'}
+                    </p>
+                    <p className="text-xl font-black tabular-nums text-emerald-500">
+                      {summary.appInstalls}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-card)] p-3 text-center space-y-1">
+                    <p className="text-[11px] font-bold text-[var(--text-muted)]">
+                      {isEn ? 'Unique Devices' : 'عدد الأجهزة'}
+                    </p>
+                    <p className="text-xl font-black tabular-nums">{summary.uniqueDevices}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. DEVICES & GAMES (SIMPLE) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Platforms */}
-                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 space-y-2.5">
+                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 space-y-2">
                   <h3 className="text-xs font-extrabold flex items-center gap-1.5">
                     <Monitor className="w-4 h-4 text-[var(--accent)]" />
-                    <span>{isEn ? 'Devices Breakdown' : 'توزيع الأجهزة'}</span>
+                    <span>{isEn ? 'Device Types' : 'أجهزة اللاعبين'}</span>
                   </h3>
-                  {[
-                    { label: isEn ? 'Android' : 'أندرويد', count: summary.androidCount },
-                    { label: isEn ? 'iPhone / iPad (iOS)' : 'آيفون / آيباد', count: summary.iosCount },
-                    { label: isEn ? 'Desktop / Other' : 'كمبيوتر / أخرى', count: summary.desktopCount },
-                  ].map((row) => {
-                    const pct = Math.round((row.count / totalPlatformCount) * 100);
-                    return (
-                      <div key={row.label} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs font-bold">
-                          <span>{row.label}</span>
-                          <span className="tabular-nums text-[var(--text-muted)]">
-                            {row.count} ({pct}%)
-                          </span>
-                        </div>
-                        <div className="h-2 rounded-full bg-[var(--bg-card)] overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-[var(--accent)] transition-all"
-                            style={{ width: `${Math.min(100, pct)}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                  <div className="space-y-1.5 text-xs font-bold">
+                    <div className="flex items-center justify-between rounded-xl bg-[var(--bg-card)] px-3 py-2 border border-[var(--border-card)]">
+                      <span>{isEn ? 'Android' : 'أندرويد'}</span>
+                      <span className="tabular-nums text-[var(--accent)]">
+                        {summary.androidCount}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-[var(--bg-card)] px-3 py-2 border border-[var(--border-card)]">
+                      <span>{isEn ? 'iPhone / iPad' : 'آيفون / آيباد'}</span>
+                      <span className="tabular-nums text-[var(--accent)]">{summary.iosCount}</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-[var(--bg-card)] px-3 py-2 border border-[var(--border-card)]">
+                      <span>{isEn ? 'Computer' : 'كمبيوتر'}</span>
+                      <span className="tabular-nums text-[var(--accent)]">
+                        {summary.desktopCount}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Popular Games */}
-                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 space-y-2.5">
+                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 space-y-2">
                   <h3 className="text-xs font-extrabold flex items-center gap-1.5">
                     <Gamepad2 className="w-4 h-4 text-[var(--accent)]" />
-                    <span>{isEn ? 'Most Opened Games' : 'الألعاب الأكثر تشغيلاً'}</span>
+                    <span>{isEn ? 'Games Played' : 'الألعاب الأكثر تشغيلاً'}</span>
                   </h3>
-                  {gamesRanking.map((game) => {
-                    const pct = Math.round((game.count / topGameCount) * 100);
-                    return (
-                      <div key={game.id} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs font-bold">
-                          <span>{game.label}</span>
-                          <span className="tabular-nums text-[var(--accent)]">{game.count}</span>
+                  <div className="space-y-2">
+                    {gamesRanking.map((game) => {
+                      const pct = Math.round((game.count / topGameCount) * 100);
+                      return (
+                        <div key={game.id} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs font-bold">
+                            <span>{game.label}</span>
+                            <span className="tabular-nums text-[var(--accent)]">{game.count}</span>
+                          </div>
+                          <div className="h-2 rounded-full bg-[var(--bg-card)] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[var(--secondary)] transition-all"
+                              style={{ width: `${Math.min(100, pct)}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="h-2 rounded-full bg-[var(--bg-card)] overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-[var(--secondary)] transition-all"
-                            style={{ width: `${Math.min(100, pct)}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
-              {/* Daily History */}
-              <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 space-y-2.5">
-                <h3 className="text-xs font-extrabold flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-[var(--accent)]" />
-                  <span>{isEn ? 'Recent Days (up to 14 days)' : 'إحصائيات آخر الأيام'}</span>
-                </h3>
-                {dailyRows.length === 0 ? (
-                  <p className="text-xs text-[var(--text-muted)] py-2">
-                    {isEn ? 'No daily records yet.' : 'لا توجد سجلات يومية بعد.'}
-                  </p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="text-[var(--text-muted)] border-b border-[var(--border-card)]">
-                          <th className="py-1.5 text-start font-bold">
-                            {isEn ? 'Date' : 'التاريخ'}
-                          </th>
-                          <th className="py-1.5 text-center font-bold">
-                            {isEn ? 'Visits' : 'زيارات'}
-                          </th>
-                          <th className="py-1.5 text-center font-bold">
-                            {isEn ? 'New Dev' : 'أجهزة جديدة'}
-                          </th>
-                          <th className="py-1.5 text-center font-bold">
-                            {isEn ? 'Installs' : 'تثبيت'}
-                          </th>
-                          <th className="py-1.5 text-center font-bold">
-                            {isEn ? 'App Opens' : 'فتح تطبيق'}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {dailyRows.map((row) => (
-                          <tr
-                            key={row.date}
-                            className="border-b border-[var(--border-card)]/50 last:border-b-0 font-semibold tabular-nums"
-                          >
-                            <td className="py-1.5 text-start" dir="ltr">
-                              {row.date}
-                            </td>
-                            <td className="py-1.5 text-center">{row.visits}</td>
-                            <td className="py-1.5 text-center">{row.uniqueDevices}</td>
-                            <td className="py-1.5 text-center text-emerald-500">{row.installs}</td>
-                            <td className="py-1.5 text-center">{row.standaloneOpens}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+              {/* 5. LAST 7 DAYS (SIMPLE LIST) */}
+              {dailyRows.length > 0 && (
+                <div className="rounded-2xl border border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 space-y-2">
+                  <h3 className="text-xs font-extrabold flex items-center gap-1.5">
+                    <Download className="w-4 h-4 text-[var(--accent)]" />
+                    <span>{isEn ? 'Last 7 Days' : 'ملخص آخر الأيام'}</span>
+                  </h3>
+                  <div className="space-y-1.5">
+                    {dailyRows.map((row) => {
+                      const dayWeb = Math.max(0, row.visits - row.standaloneOpens);
+                      return (
+                        <div
+                          key={row.date}
+                          className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] px-3 py-2 flex items-center justify-between gap-2 text-xs font-bold tabular-nums"
+                        >
+                          <span dir="ltr" className="text-[var(--text-muted)]">
+                            {row.date}
+                          </span>
+                          <div className="flex items-center gap-3">
+                            <span className="text-[var(--secondary)]">
+                              {isEn ? `App: ${row.standaloneOpens}` : `تطبيق: ${row.standaloneOpens}`}
+                            </span>
+                            <span className="text-[var(--accent)]">
+                              {isEn ? `Web: ${dayWeb}` : `موقع: ${dayWeb}`}
+                            </span>
+                            <span className="text-emerald-500">
+                              {isEn ? `Inst: ${row.installs}` : `تثبيت: ${row.installs}`}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] px-1">
-                <span className="flex items-center gap-1">
-                  <BarChart3 className="w-3.5 h-3.5" />
-                  <span>{user.email}</span>
-                </span>
-                <span>
-                  {summary.updatedAt
-                    ? summary.updatedAt.toDate().toLocaleTimeString(isEn ? 'en-US' : 'ar-SA', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })
-                    : '--:--'}
-                </span>
-              </div>
+                </div>
+              )}
             </div>
           )}
         </div>

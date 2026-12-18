@@ -26,12 +26,33 @@ export function detectIOSDevice(): boolean {
   );
 }
 
+export function detectAndroidDevice(): boolean {
+  if (typeof window === 'undefined' || detectIOSDevice()) return false;
+  return /android/i.test(window.navigator.userAgent || '');
+}
+
 export function detectInAppBrowser(): boolean {
   if (typeof window === 'undefined') return false;
   const ua = window.navigator.userAgent || '';
-  return /(Snapchat|Instagram|FBAN|FBAV|WhatsApp|BytedanceWebview|musical_ly|Twitter|Line\/)/i.test(
+  return /(Snapchat|Instagram|FBAN|FBAV|WhatsApp|BytedanceWebview|musical_ly|TikTok|Twitter|Line\/)/i.test(
     ua
   );
+}
+
+export function detectNonChromeAndroidBrowser(): boolean {
+  if (!detectAndroidDevice()) return false;
+  const ua = window.navigator.userAgent || '';
+  return /(MiuiBrowser|XiaoMi|HiBrowser|Phoenix|PHX|UCBrowser|HeyTapBrowser|VivoBrowser|OppoBrowser|HuaweiBrowser|Opera|OPR\/)/i.test(
+    ua
+  );
+}
+
+export function getChromeIntentUrl(): string | null {
+  if (typeof window === 'undefined' || !detectAndroidDevice()) return null;
+  const { host, pathname, search } = window.location;
+  if (!host) return null;
+  const cleanPath = `${pathname || '/'}${search || ''}`;
+  return `intent://${host}${cleanPath}#Intent;scheme=https;package=com.android.chrome;end`;
 }
 
 export function usePWAInstall() {
@@ -43,7 +64,10 @@ export function usePWAInstall() {
   });
   const [isInstalled, setIsInstalled] = useState<boolean>(() => detectStandaloneMode());
   const [isIOS] = useState<boolean>(() => detectIOSDevice());
+  const [isAndroid] = useState<boolean>(() => detectAndroidDevice());
   const [isInAppBrowser] = useState<boolean>(() => detectInAppBrowser());
+  const [isNonChromeAndroid] = useState<boolean>(() => detectNonChromeAndroidBrowser());
+  const [chromeIntentUrl] = useState<string | null>(() => getChromeIntentUrl());
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
@@ -98,7 +122,10 @@ export function usePWAInstall() {
     isInstallable: !!deferredPrompt,
     isInstalled,
     isIOS,
+    isAndroid,
     isInAppBrowser,
+    isNonChromeAndroid,
+    chromeIntentUrl,
     install,
   };
 }

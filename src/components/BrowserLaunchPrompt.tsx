@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Check,
+  Copy,
   Download,
   ExternalLink,
   Globe,
@@ -30,15 +31,25 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
   onPlayInBrowser,
   onToggleLanguage,
 }) => {
-  const { isInstallable, isInstalled, isIOS, isInAppBrowser, install } = usePWAInstall();
+  const {
+    isInstallable,
+    isInstalled,
+    isIOS,
+    isInAppBrowser,
+    isNonChromeAndroid,
+    chromeIntentUrl,
+    install,
+  } = usePWAInstall();
   const [showInstallSteps, setShowInstallSteps] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<'idle' | 'shared' | 'copied'>('idle');
+  const [copiedUrl, setCopiedUrl] = useState(false);
 
   if (!open || isInstalled) {
     return null;
   }
 
   const isEn = language === 'en';
+  const needsChromeSwitch = (isInAppBrowser || isNonChromeAndroid) && !isIOS;
 
   const handleDownloadClick = async () => {
     soundFX.tap(soundEnabled);
@@ -50,6 +61,17 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
       }
     }
     setShowInstallSteps((prev) => !prev);
+  };
+
+  const handleCopyLink = async () => {
+    soundFX.tap(soundEnabled);
+    try {
+      await navigator.clipboard?.writeText(window.location.href);
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 2200);
+    } catch {
+      // Ignore clipboard failures
+    }
   };
 
   const handleShareClick = async () => {
@@ -135,37 +157,75 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
             <Smartphone className="w-4 h-4 shrink-0 opacity-85" />
           </button>
 
-          {/* Smart Platform-Specific Steps when browser requires manual 2-tap install */}
+          {/* Smart Platform-Specific Steps when browser requires manual 2-tap install or Chrome switch */}
           {showInstallSteps && (
             <div className="rounded-2xl border-2 border-[var(--accent)]/40 bg-[var(--bg-subtle)] p-4 text-start space-y-2.5 animate-card-deal">
               <p className="text-xs font-extrabold text-[var(--accent)] flex items-center gap-1.5">
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  {isInAppBrowser
+                  {needsChromeSwitch
                     ? isEn
-                      ? 'Open in Safari / Chrome first to install'
-                      : 'افتح الرابط في متصفح جوالك أولاً للتثبيت'
-                    : isIOS
+                      ? 'Open in Chrome to install as a standalone app'
+                      : 'افتح اللعبة في Google Chrome للتثبيت كتطبيق مستقل'
+                    : isInAppBrowser && isIOS
                       ? isEn
-                        ? 'Install cleanly on iPhone / iPad'
-                        : 'تثبيت التطبيق على iPhone بدون متصفح'
-                      : isEn
-                        ? 'Install cleanly on Android / Chrome'
-                        : 'تثبيت التطبيق على هاتفك'}
+                        ? 'Open in Safari first to install'
+                        : 'افتح الرابط في Safari أولاً للتثبيت'
+                      : isIOS
+                        ? isEn
+                          ? 'Install cleanly on iPhone / iPad'
+                          : 'تثبيت التطبيق على iPhone بدون متصفح'
+                        : isEn
+                          ? 'Install cleanly on Android / Chrome'
+                          : 'تثبيت التطبيق على هاتفك'}
                 </span>
               </p>
 
-              {isInAppBrowser ? (
+              {needsChromeSwitch ? (
+                <div className="space-y-2">
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    {isEn
+                      ? 'Built-in phone browsers create page shortcuts instead of real apps. Tap below to open in Chrome and install it standalone:'
+                      : 'هذا المتصفح ينشئ اختصار صفحة فقط بدل تطبيق مستقل. اضغط هنا للفتح في Chrome وتثبيتها كلعبة كاملة:'}
+                  </p>
+                  {chromeIntentUrl && (
+                    <a
+                      href={chromeIntentUrl}
+                      className="btn-arcade w-full min-h-[42px] rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-extrabold flex items-center justify-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      <span>{isEn ? 'Open in Google Chrome' : 'فتح في Google Chrome'}</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="w-full min-h-[38px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-bold text-[var(--text-main)] flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedUrl ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>{isEn ? 'Copied!' : 'تم النسخ!'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        <span>{isEn ? 'Copy link' : 'نسخ الرابط'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              ) : isInAppBrowser && isIOS ? (
                 <ol className="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
                   <li>
                     {isEn
-                      ? '1. Tap the menu (⋯ or Share) inside this chat app and choose "Open in Safari" or "Open in Chrome".'
-                      : '١. اضغط على القائمة (⋯ أو مشاركة) داخل التطبيق واختر «فتح في Chrome» أو «فتح في Safari».'}
+                      ? '1. Tap the menu (⋯ or Share) and choose "Open in Safari".'
+                      : '١. اضغط على القائمة (⋯ أو مشاركة) واختر «فتح في Safari».'}
                   </li>
                   <li>
                     {isEn
-                      ? '2. Then tap "Install App / Add to Home Screen" so it launches full-screen as a real app.'
-                      : '٢. بعدها اختر «تثبيت التطبيق / إضافة للشاشة الرئيسية» ليفتح معك كتطبيق مستقل بدون متصفح.'}
+                      ? '2. Then tap Share → "Add to Home Screen" so it launches full-screen as a real app.'
+                      : '٢. بعدها اضغط مشاركة ← «إضافة إلى الصفحة الرئيسية» ليفتح كتطبيق مستقل.'}
                   </li>
                 </ol>
               ) : isIOS ? (
@@ -204,18 +264,29 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
                   </li>
                 </ol>
               ) : (
-                <ol className="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
-                  <li>
-                    {isEn
-                      ? '1. Tap the browser menu (⋮) at the top corner.'
-                      : '١. اضغط على قائمة المتصفح (⋮) بالأعلى.'}
-                  </li>
-                  <li>
-                    {isEn
-                      ? '2. Tap "Add to Home screen" → choose "Install" (not "Create shortcut") so it opens full-screen without Chrome.'
-                      : '٢. اختر «تثبيت التطبيق» أو «إضافة للشاشة الرئيسية» ← ثم اختر «تثبيت (Install)» وليس «اختصار» ليفتح بدون متصفح.'}
-                  </li>
-                </ol>
+                <div className="space-y-2">
+                  <ol className="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
+                    <li>
+                      {isEn
+                        ? '1. Tap the Chrome menu (⋮) at the top corner.'
+                        : '١. اضغط على قائمة المتصفح (⋮) بالأعلى.'}
+                    </li>
+                    <li>
+                      {isEn
+                        ? '2. Tap "Add to Home screen" → choose "Install" (not "Create shortcut").'
+                        : '٢. اختر «تثبيت التطبيق» أو «إضافة للشاشة الرئيسية» ← ثم اختر «تثبيت» وليس «اختصار».'}
+                    </li>
+                  </ol>
+                  {chromeIntentUrl && (
+                    <a
+                      href={chromeIntentUrl}
+                      className="w-full min-h-[38px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-bold text-[var(--text-main)] flex items-center justify-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-[var(--accent)]" />
+                      <span>{isEn ? 'Re-open in Chrome' : 'إعادة الفتح في Chrome'}</span>
+                    </a>
+                  )}
+                </div>
               )}
             </div>
           )}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Gamepad2,
@@ -22,8 +22,11 @@ import {
   Trophy3DArt,
 } from './components/GameIllustrations';
 import { CountryBackdrop } from './components/CountryBackdrop';
-import { AdminStatsModal } from './components/AdminStatsModal';
 import { BrowserLaunchPrompt } from './components/BrowserLaunchPrompt';
+
+const AdminStatsModal = lazy(() =>
+  import('./components/AdminStatsModal').then((m) => ({ default: m.AdminStatsModal }))
+);
 import { GamesGuideModal } from './components/GamesGuideModal';
 import { JalsaLogo } from './components/JalsaLogo';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -707,11 +710,15 @@ export default function App() {
         onSelectGame={(id) => openGame(id)}
       />
 
-      <AdminStatsModal
-        open={showOwnerVault}
-        language={lang}
-        onClose={() => setShowOwnerVault(false)}
-      />
+      {showOwnerVault && (
+        <Suspense fallback={null}>
+          <AdminStatsModal
+            open={showOwnerVault}
+            language={lang}
+            onClose={() => setShowOwnerVault(false)}
+          />
+        </Suspense>
+      )}
 
       {/* Mobile Fixed Bottom Navigation Bar */}
       <nav

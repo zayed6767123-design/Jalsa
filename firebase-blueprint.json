@@ -70,7 +70,7 @@
         "sessionId": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "platform": { "type": "string", "enum": ["android", "ios", "desktop"] },
         "displayMode": { "type": "string", "enum": ["browser", "standalone"] },
-        "game": { "type": "string", "enum": ["home", "bara-alsalfa", "secret-word", "charades", "mafia"] },
+        "game": { "type": "string", "enum": ["home", "bara-alsalfa", "secret-word", "charades", "mafia", "left"] },
         "lastSeen": { "type": "string", "format": "date-time" }
       },
       "required": ["sessionId", "platform", "displayMode", "game", "lastSeen"]
