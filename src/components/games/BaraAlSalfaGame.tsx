@@ -199,14 +199,27 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
     return counts;
   }, [voteEntries, revealedVoteCount]);
 
+  const beginVotingPhase = () => {
+    soundFX.cardDeal(settings.soundEnabled);
+    setVotes({});
+    setVoteEntries([]);
+    setStampedSuspectId(null);
+    setRevealedVoteCount(0);
+    setPlayerCursor(0);
+    setStage('VOTE_SHIELD');
+  };
+
   const handleVoteForPlayer = (suspectId: string) => {
-    if (stampedSuspectId) return;
+    if (stampedSuspectId || !currentPlayer || votes[currentPlayer.id]) return;
     soundFX.stamp(settings.soundEnabled);
     triggerHaptic(settings.vibrationEnabled, 24);
     setStampedSuspectId(suspectId);
 
     const nextVotes = { ...votes, [currentPlayer.id]: suspectId };
-    const nextEntries = [...voteEntries, { voterId: currentPlayer.id, targetId: suspectId }];
+    const nextEntries = [
+      ...voteEntries.filter((entry) => entry.voterId !== currentPlayer.id),
+      { voterId: currentPlayer.id, targetId: suspectId },
+    ].slice(0, players.length);
 
     window.setTimeout(() => {
       setVotes(nextVotes);
@@ -714,11 +727,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                soundFX.cardDeal(settings.soundEnabled);
-                setPlayerCursor(0);
-                setStage('VOTE_SHIELD');
-              }}
+              onClick={beginVotingPhase}
               className="btn-arcade-soft w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-6 text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--secondary)] cursor-pointer"
             >
               <Vote className="w-4 h-4 text-[var(--secondary)]" />
@@ -762,11 +771,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
               <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    soundFX.cardDeal(settings.soundEnabled);
-                    setPlayerCursor(0);
-                    setStage('VOTE_SHIELD');
-                  }}
+                  onClick={beginVotingPhase}
                   className="btn-arcade w-full min-h-[54px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--secondary)] px-6 text-sm font-extrabold text-white cursor-pointer"
                 >
                   <Vote className="w-4 h-4" />
@@ -819,11 +824,7 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
               <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    soundFX.cardDeal(settings.soundEnabled);
-                    setPlayerCursor(0);
-                    setStage('VOTE_SHIELD');
-                  }}
+                  onClick={beginVotingPhase}
                   className="btn-arcade w-full min-h-[54px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--secondary)] px-6 text-sm font-extrabold text-white cursor-pointer"
                 >
                   <Vote className="w-4 h-4" />

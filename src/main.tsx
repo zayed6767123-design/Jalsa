@@ -54,20 +54,19 @@ if (typeof window !== 'undefined') {
   });
 }
 
-const updateSW = registerSW({
+registerSW({
   immediate: true,
-  onNeedRefresh() {
-    updateSW(true);
+  onNeedReload() {
+    try {
+      const now = Date.now();
+      const last = Number(sessionStorage.getItem('jalsa_sw_reload_at') || '0');
+      if (now - last < 15000) return;
+      sessionStorage.setItem('jalsa_sw_reload_at', String(now));
+    } catch {
+      // Ignore storage errors
+    }
+    window.location.reload();
   },
 });
-
-if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing) return;
-    refreshing = true;
-    window.location.reload();
-  });
-}
 
 createRoot(document.getElementById('root')!).render(<App />);

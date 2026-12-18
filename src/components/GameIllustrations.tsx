@@ -129,13 +129,60 @@ export const Mafia3DArt: React.FC<IllustrationProps> = ({ className = 'w-16 h-16
   </svg>
 );
 
-export type MafiaRoleArtKind = 'mafia' | 'doctor' | 'sheikh' | 'citizen' | 'judge';
+export type MafiaRoleArtKind =
+  | 'mafia'
+  | 'mafia_mayor'
+  | 'mafia_silencer'
+  | 'doctor'
+  | 'sheikh'
+  | 'sniper'
+  | 'citizen'
+  | 'judge';
 
 export const MafiaRoleArt: React.FC<{ role: MafiaRoleArtKind; className?: string }> = ({
   role,
   className = 'w-12 h-12',
 }) => {
   switch (role) {
+    case 'mafia_mayor':
+      return (
+        <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+          {/* Mafia Fedora Base */}
+          <path d="M18 30L22 17C23 14.5 25 13 28 13H36C39 13 41 14.5 42 17L46 30H18Z" fill="#18181B" />
+          <rect x="19" y="25" width="26" height="4.5" fill="#DC2626" />
+          <ellipse cx="32" cy="30" rx="22" ry="5.2" fill="#27272A" />
+          {/* Golden Mayor Crown Badge */}
+          <path
+            d="M23 14L26 7L32 11L38 7L41 14H23Z"
+            fill="#FBBF24"
+            stroke="#92400E"
+            strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+          {/* Crimson Mask */}
+          <path
+            d="M14 39C14 36 21 34 32 34C43 34 50 36 50 39C50 46 43 51 37 51C34.5 51 33 49 32 49C31 49 29.5 51 27 51C21 51 14 46 14 39Z"
+            fill="#B91C1C"
+            stroke="#FBBF24"
+            strokeWidth="1.5"
+          />
+          <ellipse cx="24" cy="42" rx="4.5" ry="2.6" fill="#11131A" />
+          <ellipse cx="40" cy="42" rx="4.5" ry="2.6" fill="#11131A" />
+        </svg>
+      );
+    case 'mafia_silencer':
+      return (
+        <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+          {/* Dark Hood & Shadow Circle */}
+          <circle cx="32" cy="30" r="19" fill="#18181B" stroke="#DC2626" strokeWidth="2.5" />
+          {/* Masked Eyes */}
+          <ellipse cx="25" cy="24" rx="4" ry="2.4" fill="#DC2626" />
+          <ellipse cx="39" cy="24" rx="4" ry="2.4" fill="#DC2626" />
+          {/* Silenced Mouth / Shush Emblem */}
+          <rect x="20" y="34" width="24" height="10" rx="4" fill="#DC2626" />
+          <path d="M24 37L40 41M40 37L24 41" stroke="#FFFFFF" strokeWidth="2.8" strokeLinecap="round" />
+        </svg>
+      );
     case 'mafia':
       return (
         <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
@@ -148,6 +195,15 @@ export const MafiaRoleArt: React.FC<{ role: MafiaRoleArtKind; className?: string
           />
           <ellipse cx="24" cy="40" rx="4.5" ry="2.6" fill="#11131A" />
           <ellipse cx="40" cy="40" rx="4.5" ry="2.6" fill="#11131A" />
+        </svg>
+      );
+    case 'sniper':
+      return (
+        <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+          <circle cx="32" cy="32" r="21" fill="#0EA5E9" fillOpacity="0.16" stroke="#0284C7" strokeWidth="3.5" />
+          <circle cx="32" cy="32" r="11" stroke="#0EA5E9" strokeWidth="2.8" />
+          <path d="M32 7V17M32 47V57M7 32H17M47 32H57" stroke="#0284C7" strokeWidth="3.8" strokeLinecap="round" />
+          <circle cx="32" cy="32" r="4" fill="#EF4444" />
         </svg>
       );
     case 'doctor':

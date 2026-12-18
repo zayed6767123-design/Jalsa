@@ -339,8 +339,8 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                   </div>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                     {isEn
-                      ? 'Guided by a human Judge! Secret Mafia partners, Doctor saves, Sheikh investigations, and live daytime voting.'
-                      : 'لعبة الشك والذكاء بقيادة الحكم! المافيا تعرف بعضها، الطبيب ينقذ، والشيخ يكشف المشتبه به.'}
+                      ? 'Guided by a human Judge! Mafia roles stay hidden at reveal and coordinate silently at night against the Doctor, Sheikh, and Citizen Sniper.'
+                      : 'لعبة الشك والذكاء بقيادة الحكم! كل فرد من المافيا له وظيفته ولا يعرف شركاءه عند كشف البطاقة، مقابل الطبيب والشيخ وقناص الصالحين.'}
                   </p>
                 </div>
               </div>
@@ -351,12 +351,39 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <RoleExplainerCard
+                    role="mafia_mayor"
+                    title={isEn ? 'Mafia Mayor (7+)' : 'عمدة المافيا (7+)'}
+                    desc={
+                      isEn
+                        ? 'Joins at 7+ players and leads the night kill choice with the Mafia team.'
+                        : 'تنضم من 7 لاعبين وفوق وتختار من يُقتل ليلاً بالتنسيق مع المافيا.'
+                    }
+                  />
+                  <RoleExplainerCard
+                    role="mafia_silencer"
+                    title={isEn ? 'Silencer Mafia (5+)' : 'مافيا التسكيت (5+)'}
+                    desc={
+                      isEn
+                        ? 'Joins at 5+ players and silences 1 player each night so they cannot speak during Day debate.'
+                        : 'ينضم من 5 لاعبين وفوق، ويختار لاعباً كل ليلة ليُمنع من الكلام طوال نقاش النهار.'
+                    }
+                  />
+                  <RoleExplainerCard
                     role="mafia"
                     title={isEn ? 'Mafia' : 'المافيا'}
                     desc={
                       isEn
-                        ? 'Knows fellow Mafia partner(s) and silently picks 1 victim at night.'
-                        : 'يعرف شركاءه ويختار ضحية بالسر كل ليلة.'
+                        ? 'Only Mafia role for 3–4 players; teams up with Silencer at 5–6 and Mayor at 7+.'
+                        : 'الدور الوحيد للمافيا في 3–4 لاعبين، ومع التسكيت في 5–6 ومع العمدة من 7 وفوق.'
+                    }
+                  />
+                  <RoleExplainerCard
+                    role="sniper"
+                    title={isEn ? 'Citizen Sniper' : 'قناص الصالحين'}
+                    desc={
+                      isEn
+                        ? 'Has 1 single lethal shot for the entire match — save it or shoot 1 suspect at night.'
+                        : 'يملك طلقة واحدة فقط طوال اللعبة كلها لقتل شخص ليلاً قبل فوز أو خسارة المافيا.'
                     }
                   />
                   <RoleExplainerCard
@@ -404,17 +431,17 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                   title={isEn ? '2. Judge Night Command Board' : '٢. لوحة الحكم الليلية'}
                   desc={
                     isEn
-                      ? 'Everyone closes eyes; Judge wakes Mafia, Doctor, and Sheikh in order, taps their choices, and can toggle secret role view.'
-                      : 'الكل يغمض، والحكم يصحّي المافيا ثم الطبيب ثم الشيخ بالترتيب ويسجل اختياراتهم مع ورقة سرية للأدوار.'
+                      ? 'Everyone closes eyes; Judge wakes Mafia Mayor & Mafia, Silencer, Doctor, Sheikh, and Sniper in order.'
+                      : 'الكل يغمض، والحكم يصحّي عمدة المافيا والمافيا، ثم التسكيت، الطبيب، الشيخ، وقناص الصالحين بالترتيب.'
                   }
                 />
                 <GuideStep
                   icon={<Trophy className="w-4 h-4 text-[var(--accent)]" />}
-                  title={isEn ? '3. Day Timer & Live Table Vote' : '٣. مؤقت النقاش والتصويت السريع'}
+                  title={isEn ? '3. Fair Immediate End & Voting' : '٣. حسم فوري وعادل ونقاش النهار'}
                   desc={
                     isEn
-                      ? 'After Morning reveal, debate with a 90s timer and count raised-hand votes right on the Judge tally board.'
-                      : 'بعد إعلان الصباح يبدأ مؤقت 90 ثانية للنقاش، ثم يفرز الحكم أصوات اليدين مباشرة بالضغط.'
+                      ? 'Whenever Mafia are eliminated or equal/outnumber Citizens, the win triggers right away without extra steps.'
+                      : 'تنتهي الجولة فوراً وبكل عدل بمجرد خروج كل المافيا أو تساوي عددهم مع الصالحين أو تفوقهم.'
                   }
                 />
               </div>
@@ -473,7 +500,14 @@ const ScoreNote: React.FC<{ title: string; text: string }> = ({ title, text }) =
 );
 
 const RoleExplainerCard: React.FC<{
-  role: 'mafia' | 'doctor' | 'sheikh' | 'citizen';
+  role:
+    | 'mafia_mayor'
+    | 'mafia_silencer'
+    | 'mafia'
+    | 'sniper'
+    | 'doctor'
+    | 'sheikh'
+    | 'citizen';
   title: string;
   desc: string;
 }> = ({ role, title, desc }) => (

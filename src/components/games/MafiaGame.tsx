@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Crosshair,
   Crown,
   Eye,
   EyeOff,
   FastForward,
   Lock,
+  MicOff,
   Minus,
   Moon,
   Pause,
@@ -14,6 +16,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sun,
+  Trophy,
   Unlock,
   Vote,
   X,
@@ -36,7 +39,15 @@ interface MafiaGameProps {
   onBack: () => void;
 }
 
-type Role = 'mafia' | 'doctor' | 'sheikh' | 'citizen';
+type Role =
+  | 'mafia_mayor'
+  | 'mafia_silencer'
+  | 'mafia'
+  | 'doctor'
+  | 'sheikh'
+  | 'sniper'
+  | 'citizen';
+
 type Phase =
   | 'setup'
   | 'reveal'
@@ -54,6 +65,10 @@ interface MafiaParticipant {
   alive: boolean;
 }
 
+function isMafiaTeam(role: Role): boolean {
+  return role === 'mafia_mayor' || role === 'mafia_silencer' || role === 'mafia';
+}
+
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -63,21 +78,31 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
-function getRoleDistribution(count: number): {
-  mafia: number;
-  doctor: number;
-  sheikh: number;
-  citizen: number;
-} {
-  let mafia = 1;
-  if (count >= 12) mafia = 4;
-  else if (count >= 8) mafia = 3;
-  else if (count >= 5) mafia = 2;
+function getRoleDistribution(count: number): Record<Role, number> {
+  // Exact Mafia lineup per player count:
+  // 3-4: 1 Mafia only
+  // 5-6: 1 Mafia + 1 Silencer Mafia (no Mayor)
+  // 7+:  Mafia Mayor joins (3 Mafia total at 7-10, 4 Mafia total at 11-14)
+  const mafia_mayor = count >= 7 ? 1 : 0;
+  const mafia_silencer = count >= 5 ? 1 : 0;
+  const mafia = count >= 11 ? 2 : 1;
 
   const doctor = 1;
   const sheikh = count >= 4 ? 1 : 0;
-  const citizen = Math.max(0, count - mafia - doctor - sheikh);
-  return { mafia, doctor, sheikh, citizen };
+  const sniper = count >= 6 ? 1 : 0;
+
+  const used = mafia_mayor + mafia_silencer + mafia + doctor + sheikh + sniper;
+  const citizen = Math.max(0, count - used);
+
+  return {
+    mafia_mayor,
+    mafia_silencer,
+    mafia,
+    doctor,
+    sheikh,
+    sniper,
+    citizen,
+  };
 }
 
 export const MafiaGame: React.FC<MafiaGameProps> = ({
@@ -109,13 +134,24 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
   const [nightNumber, setNightNumber] = useState(1);
   const [judgeShowRoles, setJudgeShowRoles] = useState(false);
   const [mafiaTargetId, setMafiaTargetId] = useState<string | null>(null);
+  const [silenceTargetId, setSilenceTargetId] = useState<string | null>(null);
   const [doctorSaveId, setDoctorSaveId] = useState<string | null>(null);
   const [sheikhCheckId, setSheikhCheckId] = useState<string | null>(null);
+  const [sniperDecision, setSniperDecision] = useState<string | null>(null); // 'skip' or target playerId
+  const [sniperShotUsed, setSniperShotUsed] = useState(false);
+  const [silencedPlayerId, setSilencedPlayerId] = useState<string | null>(null);
 
   const [morningSummary, setMorningSummary] = useState<{
-    killedId: string | null;
+    mafiaKilledId: string | null;
+    sniperKilledId: string | null;
     savedByDoctor: boolean;
-  }>({ killedId: null, savedByDoctor: false });
+    silencedId: string | null;
+  }>({
+    mafiaKilledId: null,
+    sniperKilledId: null,
+    savedByDoctor: false,
+    silencedId: null,
+  });
 
   const [daySecondsLeft, setDaySecondsLeft] = useState(90);
   const [dayTimerPaused, setDayTimerPaused] = useState(false);
@@ -150,22 +186,34 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
   const canStart = activeCount >= 3 && activeCount <= 14;
 
   const roleLabels: Record<Role, string> = {
+    mafia_mayor: isEn ? 'Mafia Mayor' : 'عمدة المافيا',
+    mafia_silencer: isEn ? 'Silencer Mafia' : 'مافيا التسكيت',
     mafia: isEn ? 'Mafia' : 'مافيا',
     doctor: isEn ? 'Doctor' : 'طبيب',
     sheikh: isEn ? 'Sheikh' : 'شيخ',
+    sniper: isEn ? 'Citizen Sniper' : 'قناص الصالحين',
     citizen: isEn ? 'Citizen' : 'مواطن',
   };
 
   const roleDescriptions: Record<Role, string> = {
+    mafia_mayor: isEn
+      ? 'Mafia leader: you choose with the Mafia who gets eliminated each night. Your teammates are hidden until night falls.'
+      : 'قائد المافيا: تختار من يُقتل بالليل مع المافيا. لن يظهر لك شركاؤك الآن حتى يبدأ الليل.',
+    mafia_silencer: isEn
+      ? 'Mafia Silencer: each night you silence 1 player so they cannot speak during Day debate (they can still vote).'
+      : 'مافيا التسكيت: وظيفتك اختيار شخص واحد كل ليلة ليُمنع من الكلام طوال نقاش النهار (يصوّت فقط).',
     mafia: isEn
-      ? 'Eliminate citizens secretly at night and blend in during the day.'
-      : 'اختر ضحية بالسر مع المافيا ليلاً، وتظاهر بالبراءة في نقاش النهار.',
+      ? 'Mafia member: take part in the night kill with the Mafia Mayor and blend in during the day.'
+      : 'عضو المافيا: تشارك في تنفيذ القتل الليلي مع عمدة المافيا وتندمج مع الناس بالنهار.',
     doctor: isEn
-      ? 'Point to one person each night to protect them from the Mafia.'
+      ? 'Point to one person each night to protect them from the Mafia attack.'
       : 'اختر شخصاً واحداً كل ليلة لإنقاذه من هجوم المافيا (يمكنك حماية نفسك).',
     sheikh: isEn
-      ? 'Ask the Judge about one suspect each night to learn if they are Mafia or Citizen.'
-      : 'اسأل الحكم عن شخص واحد كل ليلة لتعرف هل هو مافيا أم مواطن بريء.',
+      ? 'Ask the Judge about one suspect each night to learn if they belong to the Mafia or are innocent.'
+      : 'اسأل الحكم عن شخص واحد كل ليلة لتعرف هل هو من المافيا أم مواطن بريء.',
+    sniper: isEn
+      ? 'Citizen Sniper: you have ONE single lethal shot for the entire match! Save it wisely or take out a Mafia suspect at night.'
+      : 'قناص الصالحين: معك طلقة واحدة فقط طوال اللعبة كلها! يمكنك إطلاقها لقتل شخص واحد في أي ليلة أو حفظها.',
     citizen: isEn
       ? 'Watch reactions closely during the day and help vote out the Mafia.'
       : 'راقب ردود الأفعال في النقاش وساهم بالتصويت لإخراج المافيا.',
@@ -250,9 +298,12 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
     soundFX.cardDeal(soundEnabled);
 
     const roleBag: Role[] = [
+      ...Array(dist.mafia_mayor).fill('mafia_mayor'),
+      ...Array(dist.mafia_silencer).fill('mafia_silencer'),
       ...Array(dist.mafia).fill('mafia'),
       ...Array(dist.doctor).fill('doctor'),
       ...Array(dist.sheikh).fill('sheikh'),
+      ...Array(dist.sniper).fill('sniper'),
       ...Array(dist.citizen).fill('citizen'),
     ];
     const shuffledRoles = shuffle(roleBag);
@@ -270,9 +321,18 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
     setNightNumber(1);
     setJudgeShowRoles(false);
     setMafiaTargetId(null);
+    setSilenceTargetId(null);
     setDoctorSaveId(null);
     setSheikhCheckId(null);
-    setMorningSummary({ killedId: null, savedByDoctor: false });
+    setSniperDecision(null);
+    setSniperShotUsed(false);
+    setSilencedPlayerId(null);
+    setMorningSummary({
+      mafiaKilledId: null,
+      sniperKilledId: null,
+      savedByDoctor: false,
+      silencedId: null,
+    });
     setVoteTallies({});
     setEliminatedVotePlayerId(null);
     setWinningSide(null);
@@ -281,16 +341,16 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
   };
 
   const aliveList = useMemo(() => participants.filter((p) => p.alive), [participants]);
+  const mayorAlive = aliveList.some((p) => p.role === 'mafia_mayor');
+  const silencerAlive = aliveList.some((p) => p.role === 'mafia_silencer');
+  const hitmanAlive = aliveList.some((p) => p.role === 'mafia');
   const doctorAlive = aliveList.some((p) => p.role === 'doctor');
   const sheikhAlive = aliveList.some((p) => p.role === 'sheikh');
-  const mafiaPartners = useMemo(
-    () => participants.filter((p) => p.role === 'mafia'),
-    [participants]
-  );
+  const sniperAlive = aliveList.some((p) => p.role === 'sniper');
 
   const checkWinCondition = (nextList: MafiaParticipant[]): 'mafia' | 'citizens' | null => {
     const alive = nextList.filter((p) => p.alive);
-    const mafiaAliveCount = alive.filter((p) => p.role === 'mafia').length;
+    const mafiaAliveCount = alive.filter((p) => isMafiaTeam(p.role)).length;
     const goodAliveCount = alive.length - mafiaAliveCount;
     if (mafiaAliveCount === 0) return 'citizens';
     if (mafiaAliveCount >= goodAliveCount) return 'mafia';
@@ -302,8 +362,8 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
     const ptsMap: Record<string, number> = {};
     finalList.forEach((p) => {
       const won =
-        (winner === 'mafia' && p.role === 'mafia') ||
-        (winner === 'citizens' && p.role !== 'mafia');
+        (winner === 'mafia' && isMafiaTeam(p.role)) ||
+        (winner === 'citizens' && !isMafiaTeam(p.role));
       if (won) {
         const pts = winner === 'mafia' ? 3 : 2;
         ptsMap[p.player.id] = pts;
@@ -318,27 +378,53 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
 
   const canResolveNight =
     Boolean(mafiaTargetId) &&
+    (!silencerAlive || Boolean(silenceTargetId)) &&
     (!doctorAlive || Boolean(doctorSaveId)) &&
-    (!sheikhAlive || Boolean(sheikhCheckId));
+    (!sheikhAlive || Boolean(sheikhCheckId)) &&
+    (!sniperAlive || sniperShotUsed || Boolean(sniperDecision));
 
   const handleResolveNight = () => {
     if (!canResolveNight || !mafiaTargetId) return;
     soundFX.drumroll(soundEnabled);
 
-    const saved = doctorAlive && doctorSaveId === mafiaTargetId;
-    const killedId = saved ? null : mafiaTargetId;
+    const saved = Boolean(doctorAlive && doctorSaveId === mafiaTargetId);
+    const mafiaKilledId = saved ? null : mafiaTargetId;
+
+    const sniperFired = Boolean(
+      sniperAlive && !sniperShotUsed && sniperDecision && sniperDecision !== 'skip'
+    );
+    const sniperKilledId = sniperFired ? sniperDecision : null;
+
+    const deadTonight = new Set<string>();
+    if (mafiaKilledId) deadTonight.add(mafiaKilledId);
+    if (sniperKilledId) deadTonight.add(sniperKilledId);
 
     const updated = participants.map((p) =>
-      killedId && p.player.id === killedId ? { ...p, alive: false } : p
+      deadTonight.has(p.player.id) ? { ...p, alive: false } : p
     );
 
+    if (sniperFired) {
+      setSniperShotUsed(true);
+    }
+
+    const effectiveSilencedId =
+      silencerAlive && silenceTargetId && !deadTonight.has(silenceTargetId)
+        ? silenceTargetId
+        : null;
+
     setParticipants(updated);
-    setMorningSummary({ killedId, savedByDoctor: saved });
+    setSilencedPlayerId(effectiveSilencedId);
+    setMorningSummary({
+      mafiaKilledId,
+      sniperKilledId,
+      savedByDoctor: saved,
+      silencedId: effectiveSilencedId,
+    });
     setJudgeShowRoles(false);
     setPhase('morning');
 
     window.setTimeout(() => {
-      if (saved) {
+      if (deadTonight.size === 0) {
         soundFX.success(soundEnabled);
       } else {
         soundFX.buzzer(soundEnabled);
@@ -369,12 +455,26 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
   };
 
   const adjustVote = (playerId: string, delta: number) => {
-    soundFX.tap(soundEnabled);
-    setVoteTallies((prev) => ({
-      ...prev,
-      [playerId]: Math.max(0, (prev[playerId] ?? 0) + delta),
-    }));
+    setVoteTallies((prev) => {
+      const currentTotal = Object.values(prev).reduce((sum, v) => sum + v, 0);
+      const currentCount = prev[playerId] ?? 0;
+      if (delta > 0 && currentTotal >= aliveList.length) {
+        return prev;
+      }
+      const nextCount = Math.max(0, Math.min(aliveList.length, currentCount + delta));
+      if (nextCount === currentCount) return prev;
+      soundFX.tap(soundEnabled);
+      return {
+        ...prev,
+        [playerId]: nextCount,
+      };
+    });
   };
+
+  const totalVotesCast = useMemo(
+    () => aliveList.reduce((sum, p) => sum + (voteTallies[p.player.id] ?? 0), 0),
+    [aliveList, voteTallies]
+  );
 
   const voteLeaderInfo = useMemo(() => {
     let maxVotes = 0;
@@ -412,8 +512,11 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
     }
     setNightNumber((n) => n + 1);
     setMafiaTargetId(null);
+    setSilenceTargetId(null);
     setDoctorSaveId(null);
     setSheikhCheckId(null);
+    setSniperDecision(null);
+    setSilencedPlayerId(null);
     setJudgeShowRoles(false);
     setPhase('night');
   };
@@ -695,28 +798,58 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
               </div>
             )}
 
-            {/* Live Role Distribution Strip (Responsive 2x2 mobile, 4-col desktop) */}
+            {/* Live Role Distribution Strip */}
             <div className="rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-card)] p-3 text-start space-y-2">
-              <p className="text-[11px] font-extrabold text-[var(--text-muted)]">
-                {isEn
-                  ? `Role Balance (${Math.max(3, activeCount)} active players)`
-                  : `توزيع الأدوار (${Math.max(3, activeCount)} لاعبين مشاركين)`}
-              </p>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-[11px] font-extrabold text-[var(--text-muted)]">
+                  {isEn
+                    ? `Role Balance (${Math.max(3, activeCount)} active players)`
+                    : `توزيع الأدوار (${Math.max(3, activeCount)} لاعبين مشاركين)`}
+                </p>
+                <span className="text-[10px] font-bold text-[var(--accent)]">
+                  {activeCount <= 4
+                    ? isEn
+                      ? '3–4 players: Mafia only'
+                      : '3–4 لاعبين: مافيا فقط'
+                    : activeCount <= 6
+                      ? isEn
+                        ? '5–6 players: Mafia + Silencer'
+                        : '5–6 لاعبين: مافيا + تسكيت'
+                      : isEn
+                        ? '7+ players: Mafia Mayor joins'
+                        : '7+ لاعبين: تنضم عمدة المافيا'}
+                </span>
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                {(['mafia', 'doctor', 'sheikh', 'citizen'] as Role[]).map((r) => (
-                  <div
-                    key={r}
-                    className="rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] p-2 flex flex-col items-center gap-1"
-                  >
-                    <MafiaRoleArt role={r} className="w-6 h-6" />
-                    <span className="text-[10px] font-bold text-[var(--text-muted)]">
-                      {roleLabels[r]}
-                    </span>
-                    <span className="text-xs font-extrabold text-[var(--text-main)] tabular-nums">
-                      {dist[r]}
-                    </span>
-                  </div>
-                ))}
+                {(
+                  [
+                    'mafia',
+                    'mafia_silencer',
+                    'mafia_mayor',
+                    'doctor',
+                    'sheikh',
+                    'sniper',
+                    'citizen',
+                  ] as Role[]
+                ).map((r) => {
+                  const activeRole = dist[r] > 0;
+                  return (
+                    <div
+                      key={r}
+                      className={`rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] p-2 flex flex-col items-center gap-1 ${
+                        activeRole ? '' : 'opacity-45'
+                      }`}
+                    >
+                      <MafiaRoleArt role={r} className="w-6 h-6" />
+                      <span className="text-[10px] font-bold text-[var(--text-muted)] leading-tight">
+                        {roleLabels[r]}
+                      </span>
+                      <span className="text-xs font-extrabold text-[var(--text-main)] tabular-nums">
+                        {dist[r]}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -787,10 +920,10 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                 </p>
               </div>
 
-              {/* Back Role Reveal */}
+              {/* Back Role Reveal — Mafia teammates stay completely hidden */}
               <div
                 className={`backface-hidden rotate-y-180 absolute inset-0 rounded-3xl border-2 p-6 flex flex-col items-center justify-center gap-3 text-center shadow-xl ${
-                  currentRevealParticipant.role === 'mafia'
+                  isMafiaTeam(currentRevealParticipant.role)
                     ? 'border-red-500 bg-red-950/95 text-white'
                     : 'border-[var(--accent)] bg-[var(--bg-card)] text-[var(--text-main)]'
                 }`}
@@ -804,15 +937,9 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                 <p className="text-xs opacity-90 max-w-xs leading-relaxed">
                   {roleDescriptions[currentRevealParticipant.role]}
                 </p>
-
-                {/* Show fellow Mafia partner(s) so teammates know each other */}
-                {currentRevealParticipant.role === 'mafia' && mafiaPartners.length > 1 && (
-                  <div className="rounded-xl bg-black/30 border border-red-400/35 px-3 py-2 text-xs font-bold text-red-100">
-                    {isEn ? 'Mafia Team: ' : 'فريقك في المافيا: '}
-                    {mafiaPartners
-                      .filter((m) => m.player.id !== currentRevealParticipant.player.id)
-                      .map((m) => m.player.name)
-                      .join(isEn ? ', ' : '، ')}
+                {currentRevealParticipant.role === 'sniper' && (
+                  <div className="rounded-xl bg-sky-500/15 border border-sky-500/35 px-3 py-1.5 text-[11px] font-extrabold text-sky-400">
+                    {isEn ? '1 Bullet Only · Whole Match' : 'رصاصة واحدة فقط · طوال اللعبة'}
                   </div>
                 )}
               </div>
@@ -928,13 +1055,17 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                     className={`rounded-xl border px-2.5 py-2 flex items-center justify-between gap-2 text-xs ${
                       !p.alive
                         ? 'opacity-45 border-[var(--border-card)] bg-[var(--bg-subtle)] line-through'
-                        : p.role === 'mafia'
+                        : isMafiaTeam(p.role)
                           ? 'border-red-500/50 bg-red-500/10'
                           : 'border-[var(--border-card)] bg-[var(--bg-subtle)]'
                     }`}
                   >
                     <span className="font-bold text-[var(--text-main)] truncate">{p.player.name}</span>
-                    <span className="font-extrabold text-[11px] text-[var(--accent)] shrink-0">
+                    <span
+                      className={`font-extrabold text-[11px] shrink-0 ${
+                        isMafiaTeam(p.role) ? 'text-red-500' : 'text-[var(--accent)]'
+                      }`}
+                    >
                       {roleLabels[p.role]}
                     </span>
                   </div>
@@ -943,19 +1074,37 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
             </div>
           )}
 
-          {/* STEP 1: MAFIA WAKES UP */}
+          {/* STEP 1: MAFIA MAYOR & MAFIA KILL */}
           <div className="game-surface rounded-3xl border-2 border-red-500/35 bg-[var(--bg-card)] p-4 space-y-3 text-start">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <MafiaRoleArt role="mafia" className="w-8 h-8" />
+                <MafiaRoleArt role={mayorAlive ? 'mafia_mayor' : 'mafia'} className="w-8 h-8" />
                 <div>
                   <h4 className="text-sm font-extrabold text-[var(--text-main)]">
-                    {isEn ? '1. Wake Mafia · Pick Victim' : '١. تصحى المافيا وتأشّر على الضحية'}
+                    {mayorAlive
+                      ? hitmanAlive || silencerAlive
+                        ? isEn
+                          ? 'Wake Mafia Mayor & Mafia · Choose Victim'
+                          : 'تصحى عمدة المافيا والمافيا لاختيار الضحية'
+                        : isEn
+                          ? 'Wake Mafia Mayor · Choose Victim'
+                          : 'تصحى عمدة المافيا وتختار الضحية'
+                      : participants.some((p) => p.role === 'mafia_mayor')
+                        ? isEn
+                          ? 'Wake Surviving Mafia · Choose Victim'
+                          : 'تصحى المافيا المتبقية لاختيار الضحية'
+                        : isEn
+                          ? 'Wake Mafia · Choose Victim'
+                          : 'تصحى المافيا لاختيار الضحية'}
                   </h4>
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    {isEn
-                      ? 'Tap who the Mafia pointed to eliminate tonight'
-                      : 'اضغط على اللاعب اللي اختارته المافيا'}
+                    {mayorAlive
+                      ? isEn
+                        ? 'Mafia Mayor leads the kill choice with the Mafia team'
+                        : 'عمدة المافيا تقرر من يُقتل مع فريق المافيا هذه الليلة'
+                      : isEn
+                        ? 'Tap who the Mafia chose to eliminate tonight'
+                        : 'اضغط على اللاعب الذي اختارته المافيا للقتل الليلة'}
                   </p>
                 </div>
               </div>
@@ -964,7 +1113,7 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {aliveList
-                .filter((p) => p.role !== 'mafia')
+                .filter((p) => !isMafiaTeam(p.role))
                 .map((p) => {
                   const selected = mafiaTargetId === p.player.id;
                   return (
@@ -988,7 +1137,56 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
             </div>
           </div>
 
-          {/* STEP 2: DOCTOR WAKES UP */}
+          {/* STEP 2: SILENCER MAFIA */}
+          {silencerAlive && (
+            <div className="game-surface rounded-3xl border-2 border-rose-500/35 bg-[var(--bg-card)] p-4 space-y-3 text-start">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <MafiaRoleArt role="mafia_silencer" className="w-8 h-8" />
+                  <div>
+                    <h4 className="text-sm font-extrabold text-[var(--text-main)]">
+                      {isEn
+                        ? 'Wake Silencer Mafia · Silence 1 Player'
+                        : 'تصحى مافيا التسكيت وتختار لاعباً لتسكيته'}
+                    </h4>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {isEn
+                        ? 'Silenced player cannot talk during tomorrow debate (can still vote)'
+                        : 'المُسكَت ممنوع يتكلم طوال نقاش النهار القادم، ويشارك بالتصويت فقط'}
+                    </p>
+                  </div>
+                </div>
+                {silenceTargetId && <CheckCircle2 className="w-5 h-5 text-rose-500 shrink-0" />}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {aliveList
+                  .filter((p) => !isMafiaTeam(p.role))
+                  .map((p) => {
+                    const selected = silenceTargetId === p.player.id;
+                    return (
+                      <button
+                        key={p.player.id}
+                        type="button"
+                        onClick={() => {
+                          soundFX.tap(soundEnabled);
+                          setSilenceTargetId(p.player.id);
+                        }}
+                        className={`min-h-[44px] rounded-xl border-2 px-3 py-2 text-xs font-extrabold transition-all cursor-pointer truncate ${
+                          selected
+                            ? 'border-rose-500 bg-rose-500 text-white shadow-sm'
+                            : 'border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--text-main)] hover:border-rose-400'
+                        }`}
+                      >
+                        {p.player.name}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: DOCTOR WAKES UP */}
           {doctorAlive && (
             <div className="game-surface rounded-3xl border-2 border-emerald-500/35 bg-[var(--bg-card)] p-4 space-y-3 text-start">
               <div className="flex items-center justify-between gap-2">
@@ -996,12 +1194,12 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                   <MafiaRoleArt role="doctor" className="w-8 h-8" />
                   <div>
                     <h4 className="text-sm font-extrabold text-[var(--text-main)]">
-                      {isEn ? '2. Wake Doctor · Protect One Player' : '٢. يصحى الطبيب ويأشّر على من ينقذه'}
+                      {isEn ? 'Wake Doctor · Protect One Player' : 'يصحى الطبيب ويأشّر على من ينقذه'}
                     </h4>
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {isEn
-                        ? 'If Doctor matches Mafia target, nobody dies tonight'
-                        : 'لو اختار نفس ضحية المافيا، ينقذه في الصباح'}
+                        ? 'If Doctor matches Mafia target, Mafia kill fails tonight'
+                        : 'لو اختار نفس ضحية المافيا، ينقذه من قتل المافيا في الصباح'}
                     </p>
                   </div>
                 </div>
@@ -1044,7 +1242,7 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
             </div>
           )}
 
-          {/* STEP 3: SHEIKH WAKES UP */}
+          {/* STEP 4: SHEIKH WAKES UP */}
           {sheikhAlive && (
             <div className="game-surface rounded-3xl border-2 border-[var(--accent)]/40 bg-[var(--bg-card)] p-4 space-y-3 text-start">
               <div className="flex items-center justify-between gap-2">
@@ -1052,7 +1250,7 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                   <MafiaRoleArt role="sheikh" className="w-8 h-8" />
                   <div>
                     <h4 className="text-sm font-extrabold text-[var(--text-main)]">
-                      {isEn ? '3. Wake Sheikh · Investigate 1 Suspect' : '٣. يصحى الشيخ ويسأل عن شخص'}
+                      {isEn ? 'Wake Sheikh · Investigate 1 Suspect' : 'يصحى الشيخ ويسأل عن شخص'}
                     </h4>
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {isEn
@@ -1092,7 +1290,7 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
               {sheikhInspectTarget && (
                 <div
                   className={`rounded-2xl border-2 p-3.5 text-center space-y-1 animate-stamp-in ${
-                    sheikhInspectTarget.role === 'mafia'
+                    isMafiaTeam(sheikhInspectTarget.role)
                       ? 'border-red-500 bg-red-500/15 text-red-500'
                       : 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
                   }`}
@@ -1101,15 +1299,95 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                     {sheikhInspectTarget.player.name}
                   </p>
                   <p className="font-display-ar text-lg font-extrabold">
-                    {sheikhInspectTarget.role === 'mafia'
+                    {isMafiaTeam(sheikhInspectTarget.role)
                       ? isEn
-                        ? 'MAFIA! (Signal negative to Sheikh)'
-                        : 'مافيا! (أشّر للشيخ أنه مافيا)'
+                        ? `MAFIA (${roleLabels[sheikhInspectTarget.role]})! Signal Mafia to Sheikh`
+                        : `مافيا (${roleLabels[sheikhInspectTarget.role]})! أشّر للشيخ أنه مافيا`
                       : isEn
-                        ? 'CITIZEN / INNOCENT (Signal thumbs up)'
-                        : 'مواطن بريء (أشّر للشيخ أنه بريء)'}
+                        ? 'GOOD TEAM / INNOCENT (Signal thumbs up)'
+                        : 'من الصالحين / بريء (أشّر للشيخ أنه بريء)'}
                   </p>
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* STEP 5: CITIZEN SNIPER (1 BULLET FOR ENTIRE MATCH) */}
+          {sniperAlive && (
+            <div className="game-surface rounded-3xl border-2 border-sky-500/35 bg-[var(--bg-card)] p-4 space-y-3 text-start">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <MafiaRoleArt role="sniper" className="w-8 h-8" />
+                  <div>
+                    <h4 className="text-sm font-extrabold text-[var(--text-main)]">
+                      {isEn
+                        ? 'Wake Citizen Sniper · 1 Bullet Per Match'
+                        : 'يصحى قناص الصالحين (طلقة واحدة طوال اللعبة)'}
+                    </h4>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {sniperShotUsed
+                        ? isEn
+                          ? 'Sniper already fired their single shot earlier in this match.'
+                          : 'استنفد القناص طلقته الوحيدة في ليلة سابقة — لا توقظه الآن.'
+                        : isEn
+                          ? 'Sniper may save the bullet for later OR shoot 1 player right now (once only).'
+                          : 'يقدر القناص يحفظ طلقته أو يقتل لاعباً واحداً فوراً (مرة واحدة فقط حتى تنتهي اللعبة).'}
+                    </p>
+                  </div>
+                </div>
+                {(sniperShotUsed || sniperDecision) && (
+                  <CheckCircle2 className="w-5 h-5 text-sky-500 shrink-0" />
+                )}
+              </div>
+
+              {!sniperShotUsed && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFX.tap(soundEnabled);
+                      setSniperDecision('skip');
+                    }}
+                    className={`w-full min-h-[44px] rounded-xl border-2 px-3 py-2 text-xs font-extrabold transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                      sniperDecision === 'skip'
+                        ? 'border-sky-500 bg-sky-500 text-white shadow-sm'
+                        : 'border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--text-main)] hover:border-sky-400'
+                    }`}
+                  >
+                    <span>
+                      {isEn
+                        ? 'Save Bullet (Do Not Shoot Tonight)'
+                        : 'حفظ الرصاصة (لا يطلق هذه الليلة)'}
+                    </span>
+                    {sniperDecision === 'skip' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
+                  </button>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {aliveList
+                      .filter((p) => p.role !== 'sniper')
+                      .map((p) => {
+                        const selected = sniperDecision === p.player.id;
+                        return (
+                          <button
+                            key={p.player.id}
+                            type="button"
+                            onClick={() => {
+                              soundFX.tap(soundEnabled);
+                              setSniperDecision(p.player.id);
+                            }}
+                            className={`min-h-[44px] rounded-xl border-2 px-3 py-2 text-xs font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1.5 truncate ${
+                              selected
+                                ? 'border-red-600 bg-red-600 text-white shadow-sm'
+                                : 'border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--text-main)] hover:border-sky-400'
+                            }`}
+                          >
+                            <Crosshair className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{p.player.name}</span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -1134,63 +1412,183 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
         </div>
       )}
 
-      {/* PHASE 5: MORNING ANNOUNCEMENT */}
-      {phase === 'morning' && (
-        <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-6 text-center space-y-5 animate-card-deal">
-          <div
-            className={`w-16 h-16 mx-auto rounded-2xl flex items-center justify-center ${
-              morningSummary.savedByDoctor
-                ? 'bg-emerald-500/15 text-emerald-500'
-                : 'bg-red-500/15 text-red-500'
-            }`}
-          >
-            {morningSummary.savedByDoctor ? (
-              <ShieldCheck className="w-9 h-9" />
-            ) : (
-              <ShieldAlert className="w-9 h-9" />
-            )}
-          </div>
+      {/* PHASE 5: MORNING ANNOUNCEMENT + IMMEDIATE FAIR END-OF-GAME CHECK */}
+      {phase === 'morning' && (() => {
+        const morningWinner = checkWinCondition(participants);
+        const morningAlive = participants.filter((p) => p.alive);
+        const morningMafiaAlive = morningAlive.filter((p) => isMafiaTeam(p.role)).length;
+        const morningGoodAlive = morningAlive.length - morningMafiaAlive;
+        const mafiaKilledName = participants.find(
+          (p) => p.player.id === morningSummary.mafiaKilledId
+        )?.player.name;
+        const sniperKilledName = participants.find(
+          (p) => p.player.id === morningSummary.sniperKilledId
+        )?.player.name;
+        const silencedName = participants.find(
+          (p) => p.player.id === morningSummary.silencedId
+        )?.player.name;
+        const bothHitSame =
+          Boolean(morningSummary.mafiaKilledId) &&
+          morningSummary.mafiaKilledId === morningSummary.sniperKilledId;
+        const anyoneDied =
+          Boolean(morningSummary.mafiaKilledId) || Boolean(morningSummary.sniperKilledId);
 
-          <div className="space-y-2">
-            <p className="text-xs font-extrabold text-[var(--accent)]">
-              {isEn ? `Morning of Day ${nightNumber}` : `صباح اليوم ${nightNumber}`}
-            </p>
-            {morningSummary.savedByDoctor ? (
-              <>
-                <h3 className="font-display-ar text-2xl font-extrabold text-emerald-500">
-                  {isEn ? 'Everyone Survived Tonight!' : 'نجا الجميع هذه الليلة!'}
-                </h3>
-                <p className="text-sm text-[var(--text-muted)]">
+        return (
+          <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-6 text-center space-y-5 animate-card-deal">
+            <div
+              className={`w-16 h-16 mx-auto rounded-2xl flex items-center justify-center ${
+                !anyoneDied
+                  ? 'bg-emerald-500/15 text-emerald-500'
+                  : 'bg-red-500/15 text-red-500'
+              }`}
+            >
+              {!anyoneDied ? (
+                <ShieldCheck className="w-9 h-9" />
+              ) : (
+                <ShieldAlert className="w-9 h-9" />
+              )}
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="text-xs font-extrabold text-[var(--accent)]">
+                {isEn ? `Morning of Day ${nightNumber}` : `صباح اليوم ${nightNumber}`}
+              </p>
+
+              {morningSummary.savedByDoctor && !morningSummary.sniperKilledId && (
+                <>
+                  <h3 className="font-display-ar text-2xl font-extrabold text-emerald-500">
+                    {isEn ? 'Everyone Survived Tonight!' : 'نجا الجميع هذه الليلة!'}
+                  </h3>
+                  <p className="text-sm text-[var(--text-muted)]">
+                    {isEn
+                      ? 'The Doctor predicted the Mafia attack and saved the target in time.'
+                      : 'توقّع الطبيب ضحية المافيا وأنقذه في اللحظة الحاسمة!'}
+                  </p>
+                </>
+              )}
+
+              {morningSummary.savedByDoctor && morningSummary.sniperKilledId && (
+                <p className="text-xs font-extrabold text-emerald-500">
                   {isEn
-                    ? 'The Doctor predicted the attack and saved the target in time.'
-                    : 'توقّع الطبيب ضحية المافيا وأنقذه في اللحظة الحاسمة!'}
+                    ? 'Doctor blocked the Mafia attack tonight!'
+                    : 'توقّع الطبيب ضحية المافيا وأنقذها من القتل!'}
                 </p>
-              </>
-            ) : (
-              <>
+              )}
+
+              {morningSummary.mafiaKilledId && (
                 <h3 className="font-display-ar text-2xl font-extrabold text-red-500">
-                  {isEn
-                    ? `${participants.find((p) => p.player.id === morningSummary.killedId)?.player.name || ''} Was Eliminated!`
-                    : `خرج ${participants.find((p) => p.player.id === morningSummary.killedId)?.player.name || ''} هذه الليلة!`}
+                  {bothHitSame
+                    ? isEn
+                      ? `${mafiaKilledName} Was Eliminated by Both Mafia & Sniper!`
+                      : `خرج ${mafiaKilledName} برصاص المافيا والقناص معاً!`
+                    : isEn
+                      ? `${mafiaKilledName} Was Eliminated!`
+                      : `تم قتل ${mafiaKilledName} هذه الليلة!`}
                 </h3>
+              )}
+
+              {morningSummary.sniperKilledId && !bothHitSame && (
+                <div className="rounded-2xl border-2 border-sky-500/40 bg-sky-500/10 p-3 space-y-0.5">
+                  <p className="text-xs font-extrabold text-sky-500 flex items-center justify-center gap-1.5">
+                    <Crosshair className="w-4 h-4" />
+                    <span>{isEn ? 'Citizen Sniper Fired!' : 'قناص الصالحين أطلق رصاصته الوحيدة!'}</span>
+                  </p>
+                  <p className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
+                    {isEn
+                      ? `${sniperKilledName} Was Shot by the Sniper!`
+                      : `تم إخراج ${sniperKilledName} برصاصة القناص!`}
+                  </p>
+                </div>
+              )}
+
+              {silencedName && (
+                <div className="rounded-2xl border-2 border-rose-500/40 bg-rose-500/10 p-3 space-y-0.5">
+                  <p className="text-xs font-extrabold text-rose-500 flex items-center justify-center gap-1.5">
+                    <MicOff className="w-4 h-4" />
+                    <span>{isEn ? 'Silenced Today' : 'تسكيت اليوم'}</span>
+                  </p>
+                  <p className="text-sm font-extrabold text-[var(--text-main)]">
+                    {isEn
+                      ? `${silencedName} is silenced and cannot speak during Day debate!`
+                      : `تم تسكيت ${silencedName} — ممنوع يتكلم طوال نقاش النهار!`}
+                  </p>
+                </div>
+              )}
+
+              {/* Live team balance status */}
+              <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--text-muted)] tabular-nums">
+                <span>
+                  {isEn
+                    ? `Alive: ${morningAlive.length} · Citizens: ${morningGoodAlive} · Mafia: ${morningMafiaAlive}`
+                    : `الأحياء: ${morningAlive.length} (الصالحون ${morningGoodAlive} · المافيا ${morningMafiaAlive})`}
+                </span>
+              </div>
+
+              {morningWinner ? (
+                <div
+                  className={`rounded-2xl border-2 p-4 space-y-1 animate-stamp-in ${
+                    morningWinner === 'mafia'
+                      ? 'border-red-500 bg-red-500/15 text-red-500'
+                      : 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
+                  }`}
+                >
+                  <p className="font-display-ar text-lg font-extrabold flex items-center justify-center gap-2">
+                    <Trophy className="w-5 h-5" />
+                    <span>
+                      {morningWinner === 'mafia'
+                        ? isEn
+                          ? 'Game Over — Mafia Wins!'
+                          : 'انتهت اللعبة — فازت المافيا!'
+                        : isEn
+                          ? 'Game Over — Citizens Win!'
+                          : 'انتهت اللعبة — فاز الصالحون!'}
+                    </span>
+                  </p>
+                  <p className="text-xs font-bold text-[var(--text-main)]">
+                    {morningWinner === 'mafia'
+                      ? isEn
+                        ? `Mafia matched or outnumbered Citizens (${morningMafiaAlive} vs ${morningGoodAlive}).`
+                        : `تساوى عدد المافيا مع الصالحين أو تفوقوا عليهم (${morningMafiaAlive} مقابل ${morningGoodAlive}).`
+                      : isEn
+                        ? 'All Mafia members have been eliminated!'
+                        : 'تم القضاء على جميع أفراد المافيا بنجاح!'}
+                  </p>
+                </div>
+              ) : (
                 <p className="text-sm text-[var(--text-muted)]">
                   {isEn
                     ? 'Time to debate and expose who is behind this!'
                     : 'حان وقت النقاش والشك لكشف المافيا بالتصويت.'}
                 </p>
-              </>
+              )}
+            </div>
+
+            {morningWinner ? (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.success(soundEnabled);
+                  finalizeVictory(morningWinner, participants);
+                }}
+                className="btn-arcade w-full min-h-[52px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
+              >
+                <Trophy className="w-4 h-4" />
+                <span>
+                  {isEn ? 'View Final Results & Roles' : 'عرض النتيجة النهائية وكشف الأدوار'}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleProceedFromMorning}
+                className="btn-arcade w-full min-h-[52px] rounded-2xl bg-[var(--accent)] text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
+              >
+                {isEn ? 'Continue to Day Discussion' : 'ابدأ نقاش النهار'}
+              </button>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={handleProceedFromMorning}
-            className="btn-arcade w-full min-h-[52px] rounded-2xl bg-[var(--accent)] text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
-          >
-            {isEn ? 'Continue to Day Discussion' : 'ابدأ نقاش النهار'}
-          </button>
-        </div>
-      )}
+        );
+      })()}
 
       {/* PHASE 6: DAY DEBATE WITH LIVE TIMER */}
       {phase === 'day' && (
@@ -1247,6 +1645,27 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
             </div>
           </div>
 
+          {/* Silenced Player Notice During Day Debate */}
+          {silencedPlayerId &&
+            participants.some((p) => p.alive && p.player.id === silencedPlayerId) && (
+              <div className="game-surface rounded-2xl border-2 border-rose-500/45 bg-rose-500/10 p-3.5 flex items-center gap-3 text-start">
+                <div className="w-10 h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
+                  <MicOff className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-rose-500">
+                    {isEn ? 'Silenced Player This Round' : 'ممنوع من الكلام هذه الجولة'}
+                  </p>
+                  <p className="text-sm font-extrabold text-[var(--text-main)] truncate">
+                    {participants.find((p) => p.player.id === silencedPlayerId)?.player.name}{' '}
+                    <span className="text-xs font-semibold text-[var(--text-muted)]">
+                      {isEn ? '(Votes only, no speaking)' : '(يصوّت فقط بدون كلام)'}
+                    </span>
+                  </p>
+                </div>
+              </div>
+            )}
+
           {/* Live Roster Status */}
           <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-2.5 text-start">
             <p className="text-xs font-extrabold text-[var(--text-muted)]">
@@ -1255,18 +1674,24 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                 : `اللاعبون الأحياء الآن (${aliveList.length})`}
             </p>
             <div className="flex flex-wrap gap-2">
-              {participants.map((p) => (
-                <span
-                  key={p.player.id}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                    p.alive
-                      ? 'border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--text-main)]'
-                      : 'border-red-500/25 bg-red-500/10 text-red-500 line-through opacity-75'
-                  }`}
-                >
-                  {p.player.name}
-                </span>
-              ))}
+              {participants.map((p) => {
+                const isMutedToday = p.alive && p.player.id === silencedPlayerId;
+                return (
+                  <span
+                    key={p.player.id}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 ${
+                      !p.alive
+                        ? 'border-red-500/25 bg-red-500/10 text-red-500 line-through opacity-75'
+                        : isMutedToday
+                          ? 'border-rose-500/50 bg-rose-500/15 text-rose-500'
+                          : 'border-[var(--border-card)] bg-[var(--bg-subtle)] text-[var(--text-main)]'
+                    }`}
+                  >
+                    {isMutedToday && <MicOff className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{p.player.name}</span>
+                  </span>
+                );
+              })}
             </div>
           </div>
 
@@ -1292,11 +1717,13 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                 </h3>
                 <p className="text-xs text-[var(--text-muted)]">
                   {isEn
-                    ? 'Tap + as players raise their hands for each suspect'
-                    : 'سجّل أصوات المجموعة بالضغط على + بجانب كل متهم، أو استبعِد مباشرة'}
+                    ? `Tap + as alive players vote (max ${aliveList.length} votes total)`
+                    : `سجّل أصوات الأحياء بالضغط على + (الحد الأقصى ${aliveList.length} أصوات بعدد اللاعبين)`}
                 </p>
               </div>
-              <Vote className="w-6 h-6 text-[var(--accent)] shrink-0" />
+              <div className="rounded-xl border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-extrabold text-[var(--accent)] tabular-nums shrink-0">
+                {totalVotesCast} / {aliveList.length}
+              </div>
             </div>
 
             <div className="space-y-2">
@@ -1304,6 +1731,7 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                 const count = voteTallies[p.player.id] ?? 0;
                 const isTop =
                   voteLeaderInfo.maxVotes > 0 && count === voteLeaderInfo.maxVotes;
+                const atVoteLimit = totalVotesCast >= aliveList.length;
                 return (
                   <div
                     key={p.player.id}
@@ -1322,9 +1750,10 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
+                        disabled={count <= 0}
                         onClick={() => adjustVote(p.player.id, -1)}
                         aria-label={isEn ? 'Decrease vote' : 'إنقاص صوت'}
-                        className="w-9 h-9 rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                        className="w-9 h-9 rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] flex items-center justify-center text-[var(--text-main)] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Minus className="w-4 h-4" />
                       </button>
@@ -1335,9 +1764,10 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
 
                       <button
                         type="button"
+                        disabled={atVoteLimit}
                         onClick={() => adjustVote(p.player.id, 1)}
                         aria-label={isEn ? 'Increase vote' : 'زيادة صوت'}
-                        className="w-9 h-9 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center cursor-pointer"
+                        className="w-9 h-9 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Plus className="w-4 h-4" />
                       </button>
@@ -1382,61 +1812,128 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
         </div>
       )}
 
-      {/* PHASE 8: DRAMATIC VOTE VERDICT STAMP */}
-      {phase === 'vote-verdict' && (
-        <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-6 text-center space-y-5 animate-stamp-in">
-          {voteEliminatedParticipant ? (
-            <>
-              <div className="w-16 h-16 mx-auto rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center">
-                <MafiaRoleArt role={voteEliminatedParticipant.role} className="w-12 h-12" />
-              </div>
-              <div className="space-y-2">
-                <p className="text-xs font-extrabold text-[var(--accent)]">
-                  {isEn ? 'City Verdict' : 'قرار التصويت'}
-                </p>
-                <h3 className="font-display-ar text-2xl font-extrabold text-[var(--text-main)]">
-                  {voteEliminatedParticipant.player.name}
-                </h3>
-                <p
-                  className={`font-display-ar text-lg font-extrabold ${
-                    voteEliminatedParticipant.role === 'mafia'
-                      ? 'text-emerald-500'
-                      : 'text-red-500'
-                  }`}
-                >
-                  {voteEliminatedParticipant.role === 'mafia'
-                    ? isEn
-                      ? 'Exposed: Was MAFIA!'
-                      : 'كفو! كان فعلاً من المافيا!'
-                    : isEn
-                      ? `Was Innocent (${roleLabels[voteEliminatedParticipant.role]})`
-                      : `كان بريئاً (${roleLabels[voteEliminatedParticipant.role]})!`}
-                </p>
-              </div>
-            </>
-          ) : (
-            <div className="space-y-2">
-              <div className="w-14 h-14 mx-auto rounded-2xl bg-[var(--bg-subtle)] flex items-center justify-center">
-                <Unlock className="w-7 h-7 text-[var(--text-muted)]" />
-              </div>
-              <h3 className="font-display-ar text-xl font-extrabold text-[var(--text-main)]">
-                {isEn ? 'No One Was Eliminated Today' : 'لم يُستبعد أحد في هذه الجولة'}
-              </h3>
-              <p className="text-xs text-[var(--text-muted)]">
-                {isEn ? 'Night falls over the city again...' : 'يسدل الليل ستاره على المدينة من جديد...'}
-              </p>
-            </div>
-          )}
+      {/* PHASE 8: DRAMATIC VOTE VERDICT STAMP + IMMEDIATE FAIR WIN DETECTION */}
+      {phase === 'vote-verdict' && (() => {
+        const verdictWinner = checkWinCondition(participants);
+        const verdictAlive = participants.filter((p) => p.alive);
+        const verdictMafiaAlive = verdictAlive.filter((p) => isMafiaTeam(p.role)).length;
+        const verdictGoodAlive = verdictAlive.length - verdictMafiaAlive;
 
-          <button
-            type="button"
-            onClick={handleAfterVoteVerdict}
-            className="btn-arcade w-full min-h-[52px] rounded-2xl bg-[var(--accent)] text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
-          >
-            {isEn ? 'Continue' : 'متابعة'}
-          </button>
-        </div>
-      )}
+        return (
+          <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-6 text-center space-y-5 animate-stamp-in">
+            {voteEliminatedParticipant ? (
+              <>
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center">
+                  <MafiaRoleArt role={voteEliminatedParticipant.role} className="w-12 h-12" />
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-extrabold text-[var(--accent)]">
+                    {isEn ? 'City Verdict' : 'قرار التصويت'}
+                  </p>
+                  <h3 className="font-display-ar text-2xl font-extrabold text-[var(--text-main)]">
+                    {voteEliminatedParticipant.player.name}
+                  </h3>
+                  <p
+                    className={`font-display-ar text-lg font-extrabold ${
+                      isMafiaTeam(voteEliminatedParticipant.role)
+                        ? 'text-emerald-500'
+                        : 'text-red-500'
+                    }`}
+                  >
+                    {isMafiaTeam(voteEliminatedParticipant.role)
+                      ? isEn
+                        ? `Exposed: Was MAFIA (${roleLabels[voteEliminatedParticipant.role]})!`
+                        : `كفو! كان فعلاً من المافيا (${roleLabels[voteEliminatedParticipant.role]})!`
+                      : isEn
+                        ? `Was Innocent (${roleLabels[voteEliminatedParticipant.role]})`
+                        : `كان بريئاً (${roleLabels[voteEliminatedParticipant.role]})!`}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-[var(--bg-subtle)] flex items-center justify-center">
+                  <Unlock className="w-7 h-7 text-[var(--text-muted)]" />
+                </div>
+                <h3 className="font-display-ar text-xl font-extrabold text-[var(--text-main)]">
+                  {isEn ? 'No One Was Eliminated Today' : 'لم يُستبعد أحد في هذه الجولة'}
+                </h3>
+                {!verdictWinner && (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {isEn
+                      ? 'Night falls over the city again...'
+                      : 'يسدل الليل ستاره على المدينة من جديد...'}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--text-muted)] tabular-nums">
+              <span>
+                {isEn
+                  ? `Alive: ${verdictAlive.length} · Citizens: ${verdictGoodAlive} · Mafia: ${verdictMafiaAlive}`
+                  : `الأحياء: ${verdictAlive.length} (الصالحون ${verdictGoodAlive} · المافيا ${verdictMafiaAlive})`}
+              </span>
+            </div>
+
+            {verdictWinner && (
+              <div
+                className={`rounded-2xl border-2 p-4 space-y-1 animate-stamp-in ${
+                  verdictWinner === 'mafia'
+                    ? 'border-red-500 bg-red-500/15 text-red-500'
+                    : 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
+                }`}
+              >
+                <p className="font-display-ar text-lg font-extrabold flex items-center justify-center gap-2">
+                  <Trophy className="w-5 h-5" />
+                  <span>
+                    {verdictWinner === 'mafia'
+                      ? isEn
+                        ? 'Game Over — Mafia Wins!'
+                        : 'انتهت اللعبة — فازت المافيا!'
+                      : isEn
+                        ? 'Game Over — Citizens Win!'
+                        : 'انتهت اللعبة — فاز الصالحون!'}
+                  </span>
+                </p>
+                <p className="text-xs font-bold text-[var(--text-main)]">
+                  {verdictWinner === 'mafia'
+                    ? isEn
+                      ? `Mafia matched or outnumbered Citizens (${verdictMafiaAlive} vs ${verdictGoodAlive}).`
+                      : `تساوى عدد المافيا مع الصالحين أو تفوقوا عليهم (${verdictMafiaAlive} مقابل ${verdictGoodAlive}).`
+                    : isEn
+                      ? 'All Mafia members have been eliminated!'
+                      : 'تم القضاء على جميع أفراد المافيا بنجاح!'}
+                </p>
+              </div>
+            )}
+
+            {verdictWinner ? (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.success(soundEnabled);
+                  finalizeVictory(verdictWinner, participants);
+                }}
+                className="btn-arcade w-full min-h-[52px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
+              >
+                <Trophy className="w-4 h-4" />
+                <span>
+                  {isEn ? 'View Final Results & Roles' : 'عرض النتيجة النهائية وكشف الأدوار'}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleAfterVoteVerdict}
+                className="btn-arcade w-full min-h-[52px] rounded-2xl bg-[var(--accent)] text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
+              >
+                {isEn ? 'Continue to Next Night' : 'متابعة لليل التالي'}
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {/* PHASE 9: VICTORY REVEAL + ROLE SUMMARY + PODIUM */}
       {phase === 'results' && winningSide && (

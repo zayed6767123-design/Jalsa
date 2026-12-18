@@ -41,7 +41,69 @@ interface SettingsViewProps {
   onResetAllData: () => void;
 }
 
-const DEVELOPER_CONTACT_URL = 'https://www.snapchat.com/add/t67i9l';
+const DEVELOPER_TIKTOK_HANDLE = 'li3btjalsa';
+const DEVELOPER_CONTACT_URL = `https://www.tiktok.com/@${DEVELOPER_TIKTOK_HANDLE}`;
+
+const GAME_SOCIAL_ACCOUNTS = [
+  {
+    id: 'tiktok',
+    nameAr: 'تيك توك',
+    nameEn: 'TikTok',
+    handle: '@li3btjalsa',
+    subtitleAr: 'li3bt jalsa · افتح الحساب بالتطبيق',
+    subtitleEn: 'li3bt jalsa · Open in TikTok app',
+    url: 'https://www.tiktok.com/@li3btjalsa',
+    badgeBg: '#111111',
+  },
+  {
+    id: 'youtube',
+    nameAr: 'يوتيوب',
+    nameEn: 'YouTube',
+    handle: '@li3btjalsa',
+    subtitleAr: 'فيديوهات وشروحات جلسة · افتح بالتطبيق',
+    subtitleEn: 'Videos & clips · Open in YouTube app',
+    url: 'https://www.youtube.com/@li3btjalsa',
+    badgeBg: '#DC2626',
+  },
+  {
+    id: 'instagram',
+    nameAr: 'إنستغرام',
+    nameEn: 'Instagram',
+    handle: '@li3btjalsa',
+    subtitleAr: 'تحديثات وكواليس جلسة · افتح بالتطبيق',
+    subtitleEn: 'Updates & behind the scenes · Open in app',
+    url: 'https://www.instagram.com/li3btjalsa/',
+    badgeBg: '#E1306C',
+  },
+] as const;
+
+const SocialPlatformIcon: React.FC<{ id: 'tiktok' | 'youtube' | 'instagram' }> = ({ id }) => {
+  if (id === 'tiktok') {
+    return (
+      <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" aria-hidden="true">
+        <path
+          d="M14.5 3.5V14.2C14.5 16.4 12.7 18.2 10.5 18.2C8.3 18.2 6.5 16.4 6.5 14.2C6.5 12 8.3 10.2 10.5 10.2C10.9 10.2 11.3 10.3 11.7 10.4V7.3C11.3 7.2 10.9 7.2 10.5 7.2C6.6 7.2 3.5 10.3 3.5 14.2C3.5 18.1 6.6 21.2 10.5 21.2C14.4 21.2 17.5 18.1 17.5 14.2V8.9C18.8 9.8 20.3 10.3 21.8 10.4V7.3C19.4 7.1 17.6 5.5 17.2 3.5H14.5Z"
+          fill="#FFFFFF"
+        />
+      </svg>
+    );
+  }
+  if (id === 'youtube') {
+    return (
+      <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" aria-hidden="true">
+        <rect x="2.5" y="5.5" width="19" height="13" rx="4" fill="#FFFFFF" />
+        <path d="M10 9.2L15.8 12L10 14.8V9.2Z" fill="#DC2626" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" aria-hidden="true">
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" stroke="#FFFFFF" strokeWidth="2.1" />
+      <circle cx="12" cy="12" r="3.8" stroke="#FFFFFF" strokeWidth="2.1" />
+      <circle cx="17.2" cy="6.8" r="1.2" fill="#FFFFFF" />
+    </svg>
+  );
+};
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
@@ -492,20 +554,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
-      {/* Developer Option */}
+      {/* Developer Option (TikTok) */}
       <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
         <div className="flex items-start gap-3 text-start">
           <div className="w-10 h-10 rounded-xl bg-[var(--accent-soft)] border border-[var(--accent)]/25 flex items-center justify-center shrink-0">
             <Code2 className="w-5 h-5 text-[var(--accent)]" />
           </div>
           <div className="min-w-0 space-y-1">
-            <h3 className="text-sm font-bold text-[var(--text-main)]">
-              {isEn ? 'Developer' : 'المطور'}
-            </h3>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm font-bold text-[var(--text-main)]">
+                {isEn ? 'Developer' : 'المطور'}
+              </h3>
+              <span className="text-[11px] font-extrabold text-[var(--accent)]" dir="ltr">
+                TikTok · @{DEVELOPER_TIKTOK_HANDLE}
+              </span>
+            </div>
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
               {isEn
-                ? 'Want to build a custom game like "Jalsa"? Contact the developer, explain your idea, at a friendly symbolic price!'
-                : 'إذا حاب تسوي لعبة مثل «جلسة»، تواصل مع المطور واشرح له فكرتك وبسعر رمزي لا تخاف.'}
+                ? 'Want to build a custom game like "Jalsa"? Contact the developer on TikTok, explain your idea, at a friendly symbolic price!'
+                : 'إذا حاب تسوي لعبة مثل «جلسة»، تواصل مع المطور على تيك توك واشرح له فكرتك وبسعر رمزي لا تخاف.'}
             </p>
           </div>
         </div>
@@ -519,8 +586,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           className="btn-arcade w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-xs sm:text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
         >
           <Code2 className="w-4 h-4 shrink-0" />
-          <span>{isEn ? 'Contact the Developer' : 'تواصل مع المطور'}</span>
+          <span>{isEn ? 'Contact Developer on TikTok' : 'تواصل مع المطور على تيك توك'}</span>
         </button>
+      </section>
+
+      {/* Game Social Accounts */}
+      <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
+        <div className="text-start space-y-0.5">
+          <h3 className="text-sm font-bold text-[var(--text-main)]">
+            {isEn ? 'Game Accounts' : 'حسابات اللعبة'}
+          </h3>
+          <p className="text-xs text-[var(--text-muted)]">
+            {isEn
+              ? 'Tap any platform below to open Jalsa account directly in the app'
+              : 'اضغط على أي منصة لفتح حساب اللعبة مباشرة في التطبيق'}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5">
+          {GAME_SOCIAL_ACCOUNTS.map((account) => (
+            <a
+              key={account.id}
+              href={account.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                soundFX.tap(settings.soundEnabled);
+              }}
+              className="btn-arcade-soft w-full min-h-[56px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3.5 py-2.5 flex items-center justify-between gap-3 hover:border-[var(--accent)] transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0 text-start">
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
+                  style={{ backgroundColor: account.badgeBg }}
+                >
+                  <SocialPlatformIcon id={account.id} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-extrabold text-[var(--text-main)]">
+                      {isEn ? account.nameEn : account.nameAr}
+                    </span>
+                    <span className="text-xs font-extrabold text-[var(--accent)]" dir="ltr">
+                      {account.handle}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)] truncate">
+                    {isEn ? account.subtitleEn : account.subtitleAr}
+                  </p>
+                </div>
+              </div>
+
+              <ExternalLink className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+            </a>
+          ))}
+        </div>
       </section>
 
       {/* PWA Install, Offline & Share */}
@@ -865,7 +985,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="btn-arcade min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent)] px-4 text-xs font-extrabold text-[var(--accent-fg)]"
                 >
                   <ExternalLink className="w-4 h-4 shrink-0" />
-                  <span>{isEn ? 'Open Direct Chat' : 'إرسال للمطور الآن'}</span>
+                  <span>{isEn ? 'Open TikTok App' : 'فتح حساب المطور (تيك توك)'}</span>
                 </a>
               </div>
             </div>
