@@ -558,7 +558,7 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
 
                 {showPasswordForm && (
                   <form onSubmit={handlePasswordSignIn} className="space-y-2.5 pt-1">
-                    <div className="relative">
+                    <div className="relative" dir="ltr">
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={password}
@@ -566,13 +566,13 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
                         placeholder={isEn ? 'Enter password' : 'كلمة المرور'}
                         autoComplete="current-password"
                         dir="ltr"
-                        className="w-full min-h-[44px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] px-4 pe-11 text-sm font-bold text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
+                        className="w-full min-h-[44px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] pl-4 pr-11 text-sm font-bold text-[var(--text-main)] focus:border-[var(--accent)] focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute inset-y-0 end-2 flex items-center justify-center px-2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                        className="absolute inset-y-0 right-2 flex items-center justify-center px-2 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                       >
                         {showPassword ? (
                           <EyeOff className="w-4 h-4" />
