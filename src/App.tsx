@@ -10,10 +10,24 @@ import {
 import { BARA_ALSALFA_CATEGORIES, PLAYER_ACCENTS } from './data/gameData';
 import { getThemeById } from './data/themes';
 import { APP_VERSION } from './data/version';
-import { AppLanguage, AppSettings, GameId, Player, TabId } from './types/game';
+import {
+  AppLanguage,
+  AppSettings,
+  GameId,
+  MatchRecord,
+  Player,
+  PlayerGroup,
+  PlayerGroupMember,
+  TabId,
+} from './types/game';
+import { SessionProvider } from './context/SessionContext';
 import { soundFX } from './utils/sound';
 import { setSpeechPreferences } from './utils/speech';
-import { initTelemetry, recordGameOpen, setPresenceGame } from './utils/telemetry';
+import {
+  initTelemetryLazy,
+  recordGameOpenLazy,
+  setPresenceGameLazy,
+} from './utils/telemetryLazy';
 import {
   BaraAlSalfa3DArt,
   Charades3DArt,
@@ -23,10 +37,6 @@ import {
 } from './components/GameIllustrations';
 import { CountryBackdrop } from './components/CountryBackdrop';
 import { BrowserLaunchPrompt } from './components/BrowserLaunchPrompt';
-
-const AdminStatsModal = lazy(() =>
-  import('./components/AdminStatsModal').then((m) => ({ default: m.AdminStatsModal }))
-);
 import { GamesGuideModal } from './components/GamesGuideModal';
 import { JalsaLogo } from './components/JalsaLogo';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -34,14 +44,29 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { detectStandaloneMode } from './hooks/usePWAInstall';
 import { ScoreboardView } from './components/ScoreboardView';
 import { SettingsView } from './components/SettingsView';
-import { BaraAlSalfaGame } from './components/games/BaraAlSalfaGame';
-import { SecretWordGame } from './components/games/SecretWordGame';
-import { CharadesGame } from './components/games/CharadesGame';
-import { MafiaGame } from './components/games/MafiaGame';
+
+const AdminStatsModal = lazy(() =>
+  import('./components/AdminStatsModal').then((m) => ({ default: m.AdminStatsModal }))
+);
+const BaraAlSalfaGame = lazy(() =>
+  import('./components/games/BaraAlSalfaGame').then((m) => ({ default: m.BaraAlSalfaGame }))
+);
+const SecretWordGame = lazy(() =>
+  import('./components/games/SecretWordGame').then((m) => ({ default: m.SecretWordGame }))
+);
+const CharadesGame = lazy(() =>
+  import('./components/games/CharadesGame').then((m) => ({ default: m.CharadesGame }))
+);
+const MafiaGame = lazy(() =>
+  import('./components/games/MafiaGame').then((m) => ({ default: m.MafiaGame }))
+);
 
 const STORAGE_KEYS = {
   players: 'jalsa_players_v2',
   settings: 'jalsa_settings_v3',
+  groups: 'jalsa_groups_v1',
+  activeGroup: 'jalsa_active_group_v1',
+  matchHistory: 'jalsa_match_history_v1',
 };
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -54,7 +79,10 @@ const DEFAULT_SETTINGS: AppSettings = {
   secretWordSeconds: 60,
   charadesSeconds: 60,
   themeId: 'indigo-coral',
+  mafiaJudgeMode: 'human',
 };
+
+const VALID_GAME_IDS: GameId[] = ['bara-alsalfa', 'secret-word', 'charades', 'mafia'];
 
 export default function App() {
   const [players, setPlayers] = useState<Player[]>(() => {
@@ -75,12 +103,39 @@ export default function App() {
     }
   });
 
+  const [groups, setGroups] = useState<PlayerGroup[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.groups);
+      return saved ? (JSON.parse(saved) as PlayerGroup[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.activeGroup) || null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [matchHistory, setMatchHistory] = useState<MatchRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.matchHistory);
+      return saved ? (JSON.parse(saved) as MatchRecord[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [activeGame, setActiveGame] = useState<GameId | null>(null);
   const [openedGames, setOpenedGames] = useState<Partial<Record<GameId, boolean>>>({});
   const [activeSessionMap, setActiveSessionMap] = useState<Partial<Record<GameId, boolean>>>({});
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [showOwnerVault, setShowOwnerVault] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const secretTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
   const secretHoldTimerRef = useRef<number | null>(null);
   const [showLaunchPrompt, setShowLaunchPrompt] = useState<boolean>(() => {
@@ -152,9 +207,74 @@ export default function App() {
   }, [settings]);
 
   useEffect(() => {
-    const cleanup = initTelemetry();
+    try {
+      localStorage.setItem(STORAGE_KEYS.groups, JSON.stringify(groups));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [groups]);
+
+  useEffect(() => {
+    try {
+      if (activeGroupId) {
+        localStorage.setItem(STORAGE_KEYS.activeGroup, activeGroupId);
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.activeGroup);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [activeGroupId]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.matchHistory, JSON.stringify(matchHistory));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [matchHistory]);
+
+  useEffect(() => {
+    const cleanup = initTelemetryLazy();
+    const isTextField = (el: EventTarget | null) =>
+      el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+
+    const handleFocusIn = (e: FocusEvent) => {
+      if (isTextField(e.target)) setKeyboardOpen(true);
+    };
+    const handleFocusOut = () => {
+      window.setTimeout(() => {
+        if (!isTextField(document.activeElement)) {
+          setKeyboardOpen(false);
+        }
+      }, 120);
+    };
+    document.addEventListener('focusin', handleFocusIn);
+    document.addEventListener('focusout', handleFocusOut);
+
+    // Handle direct shared game links like ?game=mafia
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const rawGame = params.get('game') as GameId | null;
+      if (rawGame && VALID_GAME_IDS.includes(rawGame)) {
+        setOpenedGames((prev) => ({ ...prev, [rawGame]: true }));
+        setActiveGame(rawGame);
+        setActiveTab('home');
+        setShowLaunchPrompt(false);
+        recordGameOpenLazy(rawGame);
+        params.delete('game');
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {
+      // Ignore invalid URLs
+    }
+
     return () => {
       cleanup();
+      document.removeEventListener('focusin', handleFocusIn);
+      document.removeEventListener('focusout', handleFocusOut);
       if (secretHoldTimerRef.current !== null) {
         window.clearTimeout(secretHoldTimerRef.current);
       }
@@ -162,7 +282,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    setPresenceGame(activeTab === 'home' && activeGame ? activeGame : 'home');
+    setPresenceGameLazy(activeTab === 'home' && activeGame ? activeGame : 'home');
   }, [activeTab, activeGame]);
 
   const handleAddPlayer = (name: string) => {
@@ -191,8 +311,94 @@ export default function App() {
     setPlayers((prev) => prev.map((p) => ({ ...p, score: 0 })));
   };
 
+  const selectGroup = useCallback(
+    (groupId: string) => {
+      const found = groups.find((g) => g.id === groupId);
+      if (!found) return;
+      setActiveGroupId(groupId);
+      setPlayers(
+        found.members.map((m, idx) => ({
+          id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          name: m.name,
+          score: 0,
+          accent: m.accent || PLAYER_ACCENTS[idx % PLAYER_ACCENTS.length],
+        }))
+      );
+    },
+    [groups]
+  );
+
+  const startWithoutGroup = useCallback(() => {
+    setActiveGroupId(null);
+    setPlayers([]);
+  }, []);
+
+  const createGroup = useCallback(
+    (name: string, members: PlayerGroupMember[], autoSelect = false): PlayerGroup => {
+      const now = Date.now();
+      const created: PlayerGroup = {
+        id: `grp-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        members,
+        createdAt: now,
+        updatedAt: now,
+      };
+      setGroups((prev) => [created, ...prev]);
+      if (autoSelect) {
+        setActiveGroupId(created.id);
+        setPlayers(
+          members.map((m, idx) => ({
+            id: `${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+            name: m.name,
+            score: 0,
+            accent: m.accent || PLAYER_ACCENTS[idx % PLAYER_ACCENTS.length],
+          }))
+        );
+      }
+      return created;
+    },
+    []
+  );
+
+  const updateGroupMembers = useCallback((groupId: string, members: PlayerGroupMember[]) => {
+    setGroups((prev) =>
+      prev.map((g) => (g.id === groupId ? { ...g, members, updatedAt: Date.now() } : g))
+    );
+  }, []);
+
+  const renameGroup = useCallback((groupId: string, name: string) => {
+    setGroups((prev) =>
+      prev.map((g) => (g.id === groupId ? { ...g, name, updatedAt: Date.now() } : g))
+    );
+  }, []);
+
+  const deleteGroup = useCallback((groupId: string) => {
+    setGroups((prev) => prev.filter((g) => g.id !== groupId));
+    setActiveGroupId((cur) => (cur === groupId ? null : cur));
+  }, []);
+
+  const recordMatch = useCallback((entry: Omit<MatchRecord, 'id' | 'playedAt'>) => {
+    const record: MatchRecord = {
+      ...entry,
+      id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      playedAt: Date.now(),
+    };
+    setMatchHistory((prev) => [record, ...prev].slice(0, 100));
+  }, []);
+
+  const deleteMatch = useCallback((matchId: string) => {
+    setMatchHistory((prev) => prev.filter((m) => m.id !== matchId));
+  }, []);
+
+  const clearMatchHistory = useCallback(() => {
+    setMatchHistory([]);
+  }, []);
+
   const handleResetAllData = () => {
     setPlayers([]);
+    setGroups([]);
+    setActiveGroupId(null);
+    setMatchHistory([]);
     setSettings((prev) => ({ ...DEFAULT_SETTINGS, language: prev.language }));
     setActiveGame(null);
     setOpenedGames({});
@@ -207,7 +413,7 @@ export default function App() {
 
   const openGame = (id: GameId) => {
     soundFX.tap(settings.soundEnabled);
-    recordGameOpen(id);
+    recordGameOpenLazy(id);
     setOpenedGames((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
     setActiveGame(id);
     setActiveTab('home');
@@ -244,6 +450,22 @@ export default function App() {
     players.length > 0 ? [...players].sort((a, b) => b.score - a.score)[0] : null;
 
   return (
+    <SessionProvider
+      value={{
+        groups,
+        activeGroupId,
+        matchHistory,
+        selectGroup,
+        startWithoutGroup,
+        createGroup,
+        updateGroupMembers,
+        renameGroup,
+        deleteGroup,
+        recordMatch,
+        deleteMatch,
+        clearMatchHistory,
+      }}
+    >
     <div className="min-h-dvh text-[var(--text-main)] flex flex-col relative overflow-x-clip">
       <CountryBackdrop themeId={settings.themeId} />
 
@@ -337,62 +559,74 @@ export default function App() {
 
       {/* Main Content */}
       <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-4 pb-24 md:pb-10">
-        {openedGames['bara-alsalfa'] && (
-          <div className={activeTab === 'home' && activeGame === 'bara-alsalfa' ? 'block' : 'hidden'}>
-            <BaraAlSalfaGame
-              players={players}
-              settings={settings}
-              isVisible={activeTab === 'home' && activeGame === 'bara-alsalfa'}
-              onAddPlayer={handleAddPlayer}
-              onRemovePlayer={handleRemovePlayer}
-              onAwardPoint={handleAwardPoint}
-              onBack={() => setActiveGame(null)}
-              onActiveSessionChange={onBaraSessionChange}
-            />
-          </div>
-        )}
-        {openedGames['secret-word'] && (
-          <div className={activeTab === 'home' && activeGame === 'secret-word' ? 'block' : 'hidden'}>
-            <SecretWordGame
-              players={players}
-              settings={settings}
-              isVisible={activeTab === 'home' && activeGame === 'secret-word'}
-              onAddPlayer={handleAddPlayer}
-              onRemovePlayer={handleRemovePlayer}
-              onAwardPoint={handleAwardPoint}
-              onBack={() => setActiveGame(null)}
-              onActiveSessionChange={onSecretWordSessionChange}
-            />
-          </div>
-        )}
-        {openedGames.charades && (
-          <div className={activeTab === 'home' && activeGame === 'charades' ? 'block' : 'hidden'}>
-            <CharadesGame
-              players={players}
-              settings={settings}
-              isVisible={activeTab === 'home' && activeGame === 'charades'}
-              onAddPlayer={handleAddPlayer}
-              onRemovePlayer={handleRemovePlayer}
-              onAwardPoint={handleAwardPoint}
-              onBack={() => setActiveGame(null)}
-              onActiveSessionChange={onCharadesSessionChange}
-            />
-          </div>
-        )}
-        {openedGames.mafia && (
-          <div className={activeTab === 'home' && activeGame === 'mafia' ? 'block' : 'hidden'}>
-            <MafiaGame
-              players={players}
-              settings={settings}
-              isVisible={activeTab === 'home' && activeGame === 'mafia'}
-              onAddPlayer={handleAddPlayer}
-              onRemovePlayer={handleRemovePlayer}
-              onAwardPoint={handleAwardPoint}
-              onBack={() => setActiveGame(null)}
-              onActiveSessionChange={onMafiaSessionChange}
-            />
-          </div>
-        )}
+        <Suspense
+          fallback={
+            activeGame ? (
+              <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-8 text-center">
+                <p className="text-sm font-extrabold text-[var(--text-muted)]">
+                  {isEn ? 'Loading game...' : 'جاري تحميل اللعبة...'}
+                </p>
+              </div>
+            ) : null
+          }
+        >
+          {openedGames['bara-alsalfa'] && (
+            <div className={activeTab === 'home' && activeGame === 'bara-alsalfa' ? 'block' : 'hidden'}>
+              <BaraAlSalfaGame
+                players={players}
+                settings={settings}
+                isVisible={activeTab === 'home' && activeGame === 'bara-alsalfa'}
+                onAddPlayer={handleAddPlayer}
+                onRemovePlayer={handleRemovePlayer}
+                onAwardPoint={handleAwardPoint}
+                onBack={() => setActiveGame(null)}
+                onActiveSessionChange={onBaraSessionChange}
+              />
+            </div>
+          )}
+          {openedGames['secret-word'] && (
+            <div className={activeTab === 'home' && activeGame === 'secret-word' ? 'block' : 'hidden'}>
+              <SecretWordGame
+                players={players}
+                settings={settings}
+                isVisible={activeTab === 'home' && activeGame === 'secret-word'}
+                onAddPlayer={handleAddPlayer}
+                onRemovePlayer={handleRemovePlayer}
+                onAwardPoint={handleAwardPoint}
+                onBack={() => setActiveGame(null)}
+                onActiveSessionChange={onSecretWordSessionChange}
+              />
+            </div>
+          )}
+          {openedGames.charades && (
+            <div className={activeTab === 'home' && activeGame === 'charades' ? 'block' : 'hidden'}>
+              <CharadesGame
+                players={players}
+                settings={settings}
+                isVisible={activeTab === 'home' && activeGame === 'charades'}
+                onAddPlayer={handleAddPlayer}
+                onRemovePlayer={handleRemovePlayer}
+                onAwardPoint={handleAwardPoint}
+                onBack={() => setActiveGame(null)}
+                onActiveSessionChange={onCharadesSessionChange}
+              />
+            </div>
+          )}
+          {openedGames.mafia && (
+            <div className={activeTab === 'home' && activeGame === 'mafia' ? 'block' : 'hidden'}>
+              <MafiaGame
+                players={players}
+                settings={settings}
+                isVisible={activeTab === 'home' && activeGame === 'mafia'}
+                onAddPlayer={handleAddPlayer}
+                onRemovePlayer={handleRemovePlayer}
+                onAwardPoint={handleAwardPoint}
+                onBack={() => setActiveGame(null)}
+                onActiveSessionChange={onMafiaSessionChange}
+              />
+            </div>
+          )}
+        </Suspense>
 
         {activeTab === 'home' && !activeGame && (
           <div className="space-y-4">
@@ -482,13 +716,13 @@ export default function App() {
                   </h2>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                     {isEn
-                      ? 'Human Judge leads Night & Day! Mafia, Doctor, Sheikh & live voting.'
-                      : 'بقيادة الحكم: مافيا، طبيب، شيخ، نقاش نهار وتصويت سريع.'}
+                      ? 'Human or Auto Judge! Mafia, Doctor, Sheikh, Sniper & secret voting.'
+                      : 'بحكم بشري أو حكم آلي: مافيا، طبيب، شيخ، قناص وتصويت سري.'}
                   </p>
                 </div>
 
                 <div className="pt-2.5 sm:pt-3 mt-2.5 sm:mt-3 border-t border-[var(--border-card)] flex items-center justify-between text-xs font-extrabold text-[var(--accent)]">
-                  <span>{isEn ? 'Judge Mode' : 'بقيادة الحكم'}</span>
+                  <span>{isEn ? 'Human / Auto Judge' : 'حكم بشري / آلي'}</span>
                   <span className="inline-flex items-center gap-1 rounded-xl bg-[var(--accent-soft)] px-2.5 py-1">
                     <Play className="w-3 h-3 fill-current" />
                     <span>
@@ -720,7 +954,8 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Mobile Fixed Bottom Navigation Bar */}
+      {/* Mobile Fixed Bottom Navigation Bar (auto-hidden when typing so it never floats over inputs) */}
+      {!keyboardOpen && (
       <nav
         aria-label={isEn ? 'Main Navigation' : 'التنقل الرئيسي'}
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md border-t border-[var(--border-card)] pb-safe"
@@ -761,6 +996,8 @@ export default function App() {
           </button>
         </div>
       </nav>
+      )}
     </div>
+    </SessionProvider>
   );
 }

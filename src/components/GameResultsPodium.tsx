@@ -1,14 +1,20 @@
-import React, { useEffect } from 'react';
-import { Home, RotateCcw } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Home, Image, RotateCcw, Share2 } from 'lucide-react';
+import { useSession } from '../context/SessionContext';
 import { PLAYER_ACCENTS } from '../data/gameData';
-import { AppLanguage, Player } from '../types/game';
+import { AppLanguage, GameId, Player } from '../types/game';
+import { shareRoundResult } from '../utils/share';
 import { soundFX } from '../utils/sound';
 import { ConfettiBurst } from './ConfettiBurst';
 import { Trophy3DArt } from './GameIllustrations';
+import { VictoryShareModal } from './VictoryShareModal';
 
 interface GameResultsPodiumProps {
   title: string;
   players: Player[];
+  gameId?: GameId;
+  headlineOverride?: string;
+  shareHighlight?: string;
   language?: AppLanguage;
   soundEnabled?: boolean;
   roundPointsMap?: Record<string, number>;
@@ -20,6 +26,9 @@ interface GameResultsPodiumProps {
 export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
   title,
   players,
+  gameId,
+  headlineOverride,
+  shareHighlight,
   language = 'ar',
   soundEnabled = true,
   roundPointsMap,
@@ -27,7 +36,26 @@ export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
   onPlayAgain,
   onExitToGames,
 }) => {
+  const { groups, activeGroupId, recordMatch } = useSession();
+  const [showShareCard, setShowShareCard] = useState(false);
+  const [shareState, setShareState] = useState<'idle' | 'copied'>('idle');
+  const shareTimerRef = useRef<number | null>(null);
+  const hasRecordedRef = useRef(false);
   const isEn = language === 'en';
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+    };
+  }, []);
+
+  const activeGroupName = useMemo(
+    () => groups.find((g) => g.id === activeGroupId)?.name,
+    [groups, activeGroupId]
+  );
+
   const getRoundPts = (player: Player) =>
     roundPointsMap ? (roundPointsMap[player.id] ?? 0) : player.score;
 
@@ -42,19 +70,100 @@ export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
   const winners =
     topRoundScore > 0 ? ranked.filter((p) => getRoundPts(p) === topRoundScore) : [];
 
+  const joiner = isEn ? ' & ' : ' و ';
+  const defaultHeadline =
+    winners.length === 1
+      ? isEn
+        ? `Winner: ${winners[0].name}`
+        : `الفائز: ${winners[0].name}`
+      : winners.length > 1
+        ? isEn
+          ? `Co-Winners: ${winners.map((w) => w.name).join(joiner)}`
+          : `تعادل بالصدارة: ${winners.map((w) => w.name).join(joiner)}`
+        : isEn
+          ? 'Round Over — No Points Scored'
+          : 'انتهت الجولة — لا توجد نقاط';
+
+  const headline = headlineOverride || defaultHeadline;
+
+  const matchPlayers = useMemo(
+    () =>
+      ranked.map((player, index) => ({
+        name: player.name,
+        accent: player.accent || PLAYER_ACCENTS[index % PLAYER_ACCENTS.length],
+        roundScore: getRoundPts(player),
+        totalScore: player.score,
+        note: roundReasonsMap?.[player.id],
+      })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [players, roundPointsMap, roundReasonsMap]
+  );
+
   useEffect(() => {
     if (winners.length > 0) {
       soundFX.fanfare(soundEnabled);
     }
   }, [winners.length, soundEnabled]);
 
+  useEffect(() => {
+    if (ranked.length === 0 || hasRecordedRef.current) return;
+    hasRecordedRef.current = true;
+    recordMatch({
+      gameId,
+      gameTitle: title,
+      groupName: activeGroupName,
+      headline,
+      players: matchPlayers,
+    });
+  }, [gameId, title, activeGroupName, headline, matchPlayers, ranked.length, recordMatch]);
+
+  const shareSubtitle =
+    topRoundScore > 0
+      ? isEn
+        ? `Top round score: ${topRoundScore} pts`
+        : `أعلى رصيد في الجولة: ${topRoundScore} نقطة`
+      : undefined;
+
+  const sharePayload = useMemo(
+    () => ({
+      gameId,
+      gameTitle: title,
+      headline,
+      subtitle: shareSubtitle,
+      groupName: activeGroupName,
+      players: matchPlayers,
+      language,
+    }),
+    [gameId, title, headline, shareSubtitle, activeGroupName, matchPlayers, language]
+  );
+
+  const handleQuickShare = async () => {
+    const outcome = await shareRoundResult({
+      language,
+      soundEnabled,
+      gameId,
+      gameTitle: title,
+      headline,
+      highlight: shareHighlight,
+      groupName: activeGroupName,
+      topPlayers: matchPlayers.map((p) => ({ name: p.name, roundScore: p.roundScore })),
+    });
+    if (outcome === 'copied') {
+      setShareState('copied');
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+      shareTimerRef.current = window.setTimeout(() => {
+        setShareState('idle');
+      }, 2400);
+    }
+  };
+
   const getRankNumber = (index: number) => {
     const currentPts = getRoundPts(ranked[index]);
     const firstSameIndex = ranked.findIndex((p) => getRoundPts(p) === currentPts);
     return firstSameIndex + 1;
   };
-
-  const joiner = isEn ? ' & ' : ' و ';
 
   return (
     <div className="space-y-4">
@@ -66,19 +175,10 @@ export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
         </div>
         <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--accent)]">
           {title}
+          {activeGroupName ? ` · ${activeGroupName}` : ''}
         </p>
         <h3 className="font-display-ar text-2xl font-extrabold text-[var(--text-main)]">
-          {winners.length === 1
-            ? isEn
-              ? `Winner: ${winners[0].name}`
-              : `الفائز: ${winners[0].name}`
-            : winners.length > 1
-              ? isEn
-                ? `Co-Winners: ${winners.map((w) => w.name).join(joiner)}`
-                : `تعادل بالصدارة: ${winners.map((w) => w.name).join(joiner)}`
-              : isEn
-                ? 'Round Over — No Points Scored'
-                : 'انتهت الجولة — لا توجد نقاط'}
+          {defaultHeadline}
         </h3>
         {topRoundScore > 0 && (
           <p className="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
@@ -87,6 +187,41 @@ export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
               : `أعلى رصيد في هذه اللعبة: ${topRoundScore} نقطة`}
           </p>
         )}
+
+        <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={handleQuickShare}
+            className="btn-arcade-soft inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border-2 border-[var(--accent)] bg-[var(--accent-soft)] px-4 text-xs font-extrabold text-[var(--accent)] cursor-pointer"
+          >
+            {shareState === 'copied' ? (
+              <Check className="w-4 h-4 shrink-0" />
+            ) : (
+              <Share2 className="w-4 h-4 shrink-0" />
+            )}
+            <span>
+              {shareState === 'copied'
+                ? isEn
+                  ? 'Copied!'
+                  : 'تم نسخ النتيجة!'
+                : isEn
+                  ? 'Share Result'
+                  : 'شارك النتيجة والرابط'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.tap(soundEnabled);
+              setShowShareCard(true);
+            }}
+            className="btn-arcade-soft inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-4 text-xs font-extrabold text-[var(--text-main)] cursor-pointer"
+          >
+            <Image className="w-4 h-4 shrink-0" />
+            <span>{isEn ? 'Story Card' : 'بطاقة للستوري'}</span>
+          </button>
+        </div>
       </div>
 
       <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] divide-y divide-[var(--border-card)] overflow-hidden">
@@ -121,7 +256,7 @@ export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
                       player.accent || PLAYER_ACCENTS[index % PLAYER_ACCENTS.length],
                   }}
                 >
-                  {player.name.slice(0, 1).toUpperCase()}
+                  {(Array.from(player.name || '?')[0] || '?').toUpperCase()}
                 </span>
 
                 <div className="min-w-0 text-start">
@@ -180,6 +315,15 @@ export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
           <span>{isEn ? 'Games' : 'الألعاب'}</span>
         </button>
       </div>
+
+      <VictoryShareModal
+        open={showShareCard}
+        language={language}
+        soundEnabled={soundEnabled}
+        onClose={() => setShowShareCard(false)}
+        payload={sharePayload}
+      />
     </div>
   );
 };
+

@@ -62,6 +62,7 @@ export interface AppSettings {
   voiceRate?: number;
   secretWordSeconds: number;
   charadesSeconds: number;
+  mafiaJudgeMode?: 'human' | 'auto';
   themeId: ThemeId;
 }
 
@@ -91,3 +92,35 @@ export interface BaraAlSalfaCategory {
   name: LocalizedText;
   words: LocalizedText[];
 }
+
+export interface PlayerGroupMember {
+  name: string;
+  accent: string;
+}
+
+export interface PlayerGroup {
+  id: string;
+  name: string;
+  members: PlayerGroupMember[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface MatchPlayerRecord {
+  name: string;
+  accent: string;
+  roundScore: number;
+  totalScore?: number;
+  note?: string;
+}
+
+export interface MatchRecord {
+  id: string;
+  gameId?: GameId;
+  gameTitle: string;
+  groupName?: string;
+  headline: string;
+  players: MatchPlayerRecord[];
+  playedAt: number;
+}
+

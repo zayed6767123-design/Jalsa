@@ -48,6 +48,7 @@ import {
   db,
   googleProvider,
   handleFirestoreError,
+  isFirestoreUnavailableError,
 } from '../lib/firebase';
 import { AppLanguage } from '../types/game';
 import { getAsciiDateId } from '../utils/telemetry';
@@ -199,6 +200,7 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
         });
       },
       (error) => {
+        if (isFirestoreUnavailableError(error)) return;
         try {
           handleFirestoreError(error, OperationType.GET, summaryPath);
         } catch (err) {
@@ -229,6 +231,7 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
         setDailyRows(rows);
       },
       (error) => {
+        if (isFirestoreUnavailableError(error)) return;
         try {
           handleFirestoreError(error, OperationType.LIST, dailyPath);
         } catch (err) {
@@ -262,6 +265,7 @@ export const AdminStatsModal: React.FC<AdminStatsModalProps> = ({ open, language
         setClockMs(Date.now());
       },
       (error) => {
+        if (isFirestoreUnavailableError(error)) return;
         try {
           handleFirestoreError(error, OperationType.LIST, presencePath);
         } catch (err) {

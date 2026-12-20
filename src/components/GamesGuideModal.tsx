@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  Bot,
   CheckCircle2,
   Clock,
   Crown,
@@ -42,25 +44,22 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
   const [selectedTab, setSelectedTab] = useState<GameId>('bara-alsalfa');
   const isEn = language === 'en';
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
+  if (!open || typeof document === 'undefined') return null;
 
   const tabs: { id: GameId; label: string }[] = [
-    {
-      id: 'bara-alsalfa',
-      label: isEn ? 'Out of Loop' : 'برا السالفة',
-    },
-    {
-      id: 'secret-word',
-      label: isEn ? 'Secret Word' : 'كلمة السر',
-    },
-    {
-      id: 'charades',
-      label: isEn ? 'Charades' : 'بدون كلام',
-    },
-    {
-      id: 'mafia',
-      label: isEn ? 'Mafia' : 'المافيا',
-    },
+    { id: 'bara-alsalfa', label: isEn ? 'Out of Loop' : 'برا السالفة' },
+    { id: 'mafia', label: isEn ? 'Mafia' : 'المافيا' },
+    { id: 'secret-word', label: isEn ? 'Secret Word' : 'كلمة السر' },
+    { id: 'charades', label: isEn ? 'Charades' : 'بدون كلام' },
   ];
 
   const handleTab = (id: GameId) => {
@@ -79,9 +78,9 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
     onSelectGame?.(selectedTab);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-4"
       onClick={handleClose}
     >
       <div
@@ -89,19 +88,19 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-5 pt-5 pb-3 border-b border-[var(--border-card)] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 pt-4 pb-3 border-b border-[var(--border-card)] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/25 flex items-center justify-center shrink-0">
               <HelpCircle className="w-5 h-5 text-[var(--accent)]" />
             </div>
             <div className="text-start min-w-0">
               <h2 className="font-display-ar text-lg font-extrabold text-[var(--text-main)]">
-                {isEn ? 'How to Play Jalsa' : 'شرح ألعاب جلسة'}
+                {isEn ? 'How to Play (Step by Step)' : 'شرح الألعاب بالتفصيل المبسط'}
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
                 {isEn
-                  ? 'Detailed rules, roles & scoring for every game'
-                  : 'القوانين والأدوار وطريقة احتساب النقاط بالتفصيل'}
+                  ? 'Clear beginner steps, rules & exact points for every game'
+                  : 'خطوات سهلة من البداية للنهاية مع نظام النقاط الحقيقي'}
               </p>
             </div>
           </div>
@@ -138,7 +137,7 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
         </div>
 
         {/* Scrollable Game Explanation */}
-        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-start">
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-4 text-start">
           {selectedTab === 'bara-alsalfa' && (
             <>
               <div className="rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/25 p-4 flex items-center gap-3.5">
@@ -156,48 +155,57 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                   </div>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                     {isEn
-                      ? 'Everyone knows the secret word except one impostor who tries to blend in!'
-                      : 'الجميع يعرف الكلمة السرية ما عدا شخصاً واحداً «برا السالفة» يحاول يمشي معاكم بالذكاء!'}
+                      ? 'Everyone sees the secret topic except ONE player who is Out of the Loop and tries to bluff without getting caught!'
+                      : 'الكل يعرف الكلمة السرية ما عدا واحد فقط «برا السالفة» ما يعرفها، ومهمته يمثل إنه فاهم وما ينكشف.'}
                   </p>
                 </div>
               </div>
 
               <div className="space-y-2.5">
                 <GuideStep
-                  icon={<EyeOff className="w-4 h-4 text-[var(--accent)]" />}
-                  title={isEn ? '1. Pass & Hold to Reveal' : '١. مرّر الجوال واضغط مطولاً'}
+                  icon={<Users className="w-4 h-4 text-[var(--accent)]" />}
+                  title={isEn ? '1. Pick a Category & Add Players' : '1. اختر التصنيف وأضف الأسماء'}
                   desc={
                     isEn
-                      ? 'Each player holds down their 3D card privately. Insiders see the secret topic; the outsider gets a warning to bluff.'
-                      : 'كل لاعب يضغط مطولاً على بطاقته بالسر: البقية يرون الكلمة السرية، وواحد فقط يظهر له أنه «برا السالفة».'
+                      ? 'Choose a topic (Animals, Food, Celebrities, etc.) and add at least 3 players. Used words will not repeat until the category finishes.'
+                      : 'اختر التصنيف (حيوانات، أكل، مشاهير...) وأضف 3 لاعبين أو أكثر. الكلمات اللي لعبتوها قبل ما تتكرر حتى تخلص الفئة.'
+                  }
+                />
+                <GuideStep
+                  icon={<EyeOff className="w-4 h-4 text-[var(--accent)]" />}
+                  title={isEn ? '2. Pass & Hold Your Card Privately' : '2. مرّر الجوال واكشف بطاقتك بالسر'}
+                  desc={
+                    isEn
+                      ? 'Hold down the card to peek. Everyone else sees the secret word; one player sees "Out of the Loop". Release to hide, then pass.'
+                      : 'كل واحد يأخذ الجوال لوحده ويضغط مطوّلاً على بطاقته. الأغلب يرى الكلمة، وواحد يظهر له أنه «برا السالفة».'
                   }
                 />
                 <GuideStep
                   icon={<MessageSquare className="w-4 h-4 text-[var(--accent)]" />}
-                  title={isEn ? '2. Smart Questions Round' : '٢. جولة الأسئلة الذكية'}
+                  title={isEn ? '3. Ask Smart Questions' : '3. اسألوا بعض أسئلة ذكية'}
                   desc={
                     isEn
-                      ? 'Players take turns asking clever questions without giving away the answer directly. After one full question cycle per player, choose to ask freely or vote.'
-                      : 'تسألون بعض أسئلة ذكية ما تكشف الكلمة مباشرة. وبعد انتهاء دورة الأسئلة على الجميع، تقدرون تكملون أسئلة أو تبدأون التصويت.'
+                      ? 'Follow the turn order shown on screen. Ask questions that prove you know the word without saying it too clearly (e.g., "Do we use it every day?"). After one round you can keep asking or vote.'
+                      : 'اتبعوا الترتيب الظاهر على الشاشة. اسأل سؤال ما يفضح الكلمة بسهولة مثل: «هل نستخدمها كل يوم؟». بعد ما يخلص الدور تقدرون تفتحون نقاش حر أو تبدأون التصويت.'
                   }
                 />
                 <GuideStep
                   icon={<Vote className="w-4 h-4 text-[var(--accent)]" />}
-                  title={isEn ? '3. Secret Vote & Dramatic Reveal' : '٣. التصويت السري والكشف الدرامي'}
+                  title={isEn ? '4. Secret Vote & Final Guess (8 Options)' : '4. التصويت السري والفرصة الأخيرة (8 خيارات)'}
                   desc={
                     isEn
-                      ? 'Everyone votes secretly on who is Out of the Loop. Votes reveal dramatically, then the outsider gets one chance to guess the word from 6 options!'
-                      : 'الكل يصوت بالسر، وبعدها تنكشف الأصوات بحماس! وإذا انكشف اللي برا السالفة له فرصة أخيرة يخمن الكلمة من 6 خيارات.'
+                      ? 'Each player secretly votes for the suspect. After votes open, the impostor gets ONE final chance to guess the secret word from 8 choices!'
+                      : 'الكل يصوت بالسر على اللي يشك فيه. بعدها تنكشف الأصوات بحماس، ثم يعطي التطبيق للي برا السالفة فرصة أخيرة يخمن الكلمة من 8 خيارات.'
                   }
                 />
               </div>
 
               <ScoreNote
-                title={isEn ? 'How Points Are Scored' : 'نظام النقاط'}
+                title={isEn ? 'Exact Scoring System' : 'طريقة حساب النقاط الحقيقية'}
                 text={
                   isEn
-                    ? '+1 pt for each insider who votes correctly. +2 pts for the outsider if they escape votes OR guess the secret word.'
-                    : 'نقطة (+1) لكل من يصوت صح على اللي برا السالفة، ونقطتان (+2) للي برا السالفة إذا أفلت من التصويت أو خمّن الكلمة صح!'
+                    ? 'Insiders: +10 pts for voting right (+15 if everyone catches them together). Outsider: +20 pts for escaping the vote (+10 on a tie), PLUS +15 pts for guessing the word right from 8 choices.'
+                    : 'اللي داخل السالفة: +10 نقاط إذا صوّت صح (+15 إذا اتفقتم كلكم عليه). اللي برا السالفة: +20 نقطة إذا نجا من التصويت (+10 عند التعادل)، وزائد +15 نقطة إذا خمّن الكلمة صح من 8 خيارات.'
                 }
               />
             </>
@@ -220,8 +228,8 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                   </div>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                     {isEn
-                      ? 'Explain the secret word to the group as fast as you can — without saying any of the 7 forbidden words!'
-                      : 'اشرح الكلمة السرية لربعك بأسرع وقت قبل نهاية العداد، لكن ممنوع تنطق أي كلمة من الـ 7 كلمات المحظورة!'}
+                      ? 'Describe the main word fast before the timer ends — without saying ANY of the 7 forbidden words!'
+                      : 'اشرح الكلمة الرئيسية للمجموعة قبل انتهاء الوقت، لكن ممنوع تنطق أي واحدة من الـ 7 كلمات الممنوعة!'}
                   </p>
                 </div>
               </div>
@@ -229,39 +237,39 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
               <div className="space-y-2.5">
                 <GuideStep
                   icon={<Users className="w-4 h-4 text-[var(--accent)]" />}
-                  title={isEn ? '1. Pick Category & Turn' : '١. اختر التصنيف والمبادر'}
+                  title={isEn ? '1. Pick Category & Pass Phone' : '1. اختر التصنيف وابدأ الدور'}
                   desc={
                     isEn
-                      ? 'Only the active speaker looks at the screen. Explain with synonyms and clues until someone guesses right.'
-                      : 'المتحدث فقط ينظر للشاشة، والبقية يحاولون يخمنون الكلمة من شرحه.'
+                      ? 'Choose a category (or All) and hand the phone ONLY to the active speaker. You can toggle forbidden words on/off from the top button.'
+                      : 'اختر التصنيف أو «الكل»، وامسك الجوال بحيث الشارح فقط يشوف الشاشة. تقدر تشغّل أو تطفي الكلمات الممنوعة من الزر اللي فوق.'
                   }
                 />
                 <GuideStep
                   icon={<Shield className="w-4 h-4 text-rose-500" />}
-                  title={isEn ? '2. Avoid the 7 Forbidden Words' : '٢. انتبه للـ 7 كلمات الممنوعة'}
+                  title={isEn ? '2. Give Clues Without Saying the 7 Forbidden Words' : '2. اشرح بدون ما تزلّ بالكلمات الممنوعة'}
                   desc={
                     isEn
-                      ? 'If you slip and say a forbidden word or part of the main word, tap "Forbidden Word" to skip to a fresh card.'
-                      : 'لو غلطت ونطقت كلمة ممنوعة أو جزء من الكلمة، ينسحب الكرت وتنتقل للكلمة اللي بعدها فوراً.'
+                      ? 'Explain using ideas, situations, or opposites. If someone slips and says a forbidden word, hit the red BUZZER button (0 pts and next turn).'
+                      : 'قرّب المعنى بأمثلة أو أوصاف مختلفة. لو نطقت كلمة ممنوعة بالغلط، اضغط زر جرس المخالفة الأحمر (0 نقطة وينتقل الدور).'
                   }
                 />
                 <GuideStep
                   icon={<Clock className="w-4 h-4 text-emerald-500" />}
-                  title={isEn ? '3. Beat the Countdown' : '٣. سباق مع الوقت'}
+                  title={isEn ? '3. Guess Fast & Pick Who Got It' : '3. اختر اللي عرف الكلمة بسرعة'}
                   desc={
                     isEn
-                      ? 'Tap "Correct!" every time players guess right to draw a new card before time runs out.'
-                      : 'كل تخمين صح اضغط «صح!» واسحب كرتاً جديداً حتى يرن جرس انتهاء الوقت.'
+                      ? 'When someone shouts the right answer, tap "Got It!" and select their name so both of you earn points!'
+                      : 'أول ما واحد يقول الكلمة صح، اضغط «عرفوها!» واختر اسمه عشان تاخذون النقاط أنتم الاثنين.'
                   }
                 />
               </div>
 
               <ScoreNote
-                title={isEn ? 'How Points Are Scored' : 'نظام النقاط'}
+                title={isEn ? 'Exact Scoring System' : 'طريقة حساب النقاط الحقيقية'}
                 text={
                   isEn
-                    ? '+1 pt per word guessed correctly during your round. Adjust round duration (30s–90s) anytime in Settings.'
-                    : 'كل كلمة تنشرح وتنحزر صح تمنحك +1 نقطة. وتقدر تغيّر مدة الجولة (30 إلى 90 ثانية) من الإعدادات.'
+                    ? '+15 pts each if guessed in the first half of the timer, +10 pts in the second half, +5 pts after time expires, and 0 pts on a forbidden-word buzzer.'
+                    : '+15 نقطة لكل من الشارح واللي عرفها إذا انحزرت بأول نصف الوقت، و+10 نقاط بالنصف الثاني، و+5 نقاط فقط بعد انتهاء العداد، و0 عند جرس المخالفة.'
                 }
               />
             </>
@@ -284,8 +292,8 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                   </div>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                     {isEn
-                      ? 'Zero voice, zero sounds, zero lip-syncing — act out movies, animals, jobs, and daily actions!'
-                      : 'ممنوع الكلام أو الصوت أو الهمس! مثّل الحيوان أو المهنة أو الموقف بالإشارة والحركة فقط.'}
+                      ? 'Act out the card with ZERO talking, whispering, or sound effects — pure hands, face & body moves!'
+                      : 'ممنوع الكلام أو الهمس أو أي صوت! مثّل الكلمة بجسمك ويديك وتعابير وجهك فقط.'}
                   </p>
                 </div>
               </div>
@@ -293,30 +301,30 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
               <div className="space-y-2.5">
                 <GuideStep
                   icon={<Sparkles className="w-4 h-4 text-[var(--accent)]" />}
-                  title={isEn ? '1. Peek & Act Silently' : '١. شوف الكرت ومثّل بصمت'}
+                  title={isEn ? '1. Reveal Card Privately' : '1. اكشف الكرت بالسر'}
                   desc={
                     isEn
-                      ? 'Start your round, peek at the card privately, and jump into silent acting while everyone watches.'
-                      : 'شاهد الكرت لوحدك واضغط بدء، ثم استخدم يديك وتعابير وجهك وجسمك بدون أي صوت.'
+                      ? 'Only the actor reads the prompt, waits for the 3-2-1 countdown, then starts acting silently in front of everyone.'
+                      : 'الممثل فقط يقرأ الكلمة، ينتظر العد التنازلي 3-2-1، ثم يبدأ التمثيل الصامت أمام الكل.'
                   }
                 />
                 <GuideStep
                   icon={<CheckCircle2 className="w-4 h-4 text-emerald-500" />}
-                  title={isEn ? '2. Quick Guess Scoring' : '٢. تخمين سريع ونقاط فورية'}
+                  title={isEn ? '2. Tap "Guessed It!" & Pick the Winner' : '2. أول ما يعرفونها اضغط «عرفوها!»'}
                   desc={
                     isEn
-                      ? 'When someone guesses right, tap "They Guessed It!" to score a point and pull the next card.'
-                      : 'أول ما يخمنون صح، اضغط «جابوها!» لأخذ نقطة وسحب كرت تمثيل جديد.'
+                      ? 'When someone guesses right, tap the button and select who guessed first. You can swap a hard card or skip a turn anytime.'
+                      : 'اختر اسم اللي عرف التمثيل أولاً حتى تنحسب له ولك النقاط. إذا الكرت صعب تقدر تبدّله ببطاقة أخرى.'
                   }
                 />
               </div>
 
               <ScoreNote
-                title={isEn ? 'How Points Are Scored' : 'نظام النقاط'}
+                title={isEn ? 'Exact Scoring System' : 'طريقة حساب النقاط الحقيقية'}
                 text={
                   isEn
-                    ? '+1 pt per successful act. You can skip cards if stuck. Round timer (45s–120s) is customizable in Settings.'
-                    : 'كل تمثيل ينحزر صح تحصل فيه على +1 نقطة، وتقدر تخطي كرت إذا كان صعباً، مع وقت قابل للتعديل في الإعدادات.'
+                    ? 'Easy = 10 pts, Medium = 15 pts, Hard = 20 pts, PLUS +5 speed bonus in the first half of the timer (half points only after time expires).'
+                    : 'سهل = 10 نقاط، متوسط = 15 نقطة، صعب = 20 نقطة، ومع مكافأة سرعة +5 نقاط بأول نصف الوقت (ونصف النقاط فقط بعد انتهاء العداد).'
                 }
               />
             </>
@@ -334,29 +342,86 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                       {isEn ? 'Mafia' : 'المافيا'}
                     </h3>
                     <span className="text-xs font-bold text-[var(--secondary)]">
-                      · {isEn ? '3–14 Players · Human Judge' : '3–14 لاعب · بقيادة الحكم'}
+                      · {isEn ? '3–14 Players · 2 Modes' : '3–14 لاعب · وضعان للحكم'}
                     </span>
                   </div>
                   <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                     {isEn
-                      ? 'Guided by a human Judge! Mafia roles stay hidden at reveal and coordinate silently at night against the Doctor, Sheikh, and Citizen Sniper.'
-                      : 'لعبة الشك والذكاء بقيادة الحكم! كل فرد من المافيا له وظيفته ولا يعرف شركاءه عند كشف البطاقة، مقابل الطبيب والشيخ وقناص الصالحين.'}
+                      ? 'Classic social deduction! Choose Human Judge (host leads eyes-closed Night) OR Auto Judge (everyone plays eyes open like Out of the Loop).'
+                      : 'لعبة الذكاء والشك! تقدر تختار «حكم بشري» أو «حكم آلي» عشان الكل يلعب بدون ما أحد يغمض عيونه.'}
                   </p>
                 </div>
               </div>
 
+              {/* Both Modes Side by Side */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] p-3 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--secondary)]">
+                    <Crown className="w-4 h-4 shrink-0" />
+                    <span>{isEn ? 'Human Judge' : 'حكم بشري'}</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                    {isEn
+                      ? 'Pick an external host or tap one player name. Everyone closes their eyes at Night; the Judge wakes each role in order and counts votes.'
+                      : 'تختار حكم خارجي أو تضغط اسم لاعب ليكون هو الحكم. الكل يغمض بالليل والحكم يصحّي الأدوار بالترتيب ويسجّل القرارات.'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border-2 border-[var(--accent)]/40 bg-[var(--accent-soft)] p-3 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--accent)]">
+                    <Bot className="w-4 h-4 shrink-0" />
+                    <span>{isEn ? 'Auto Judge (New)' : 'حكم آلي (جديد)'}</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+                    {isEn
+                      ? 'Everyone plays with EYES OPEN! Pass the phone privately on each Night turn. Even Citizens tap a suspicion screen so nobody reads your role.'
+                      : 'الكل يلعب وعيونه مفتوحة مثل برا السالفة! تمررون الجوال بالسر في الليل والتصويت، حتى المواطن يطلع له خيار تمويه حتى ما ينكشف دوره.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <GuideStep
+                  icon={<Moon className="w-4 h-4 text-indigo-400" />}
+                  title={isEn ? '1. Night Phase' : '1. مرحلة الليل'}
+                  desc={
+                    isEn
+                      ? 'Mafia picks 1 victim, Silencer mutes 1 player for Day debate, Doctor saves 1 player, Sheikh checks 1 suspect (Mafia or Innocent), and Sniper may fire their 1 bullet.'
+                      : 'المافيا تختار ضحية، ومافيا التسكيت يمنع لاعباً من الكلام غداً، والطبيب يحمي لاعباً، والشيخ يكشف هوية شخص، والقناص معه طلقة واحدة فقط.'
+                  }
+                />
+                <GuideStep
+                  icon={<MessageSquare className="w-4 h-4 text-[var(--accent)]" />}
+                  title={isEn ? '2. Morning & Day Debate' : '2. إعلان الصباح ونقاش النهار'}
+                  desc={
+                    isEn
+                      ? 'Find out who survived or fell (plus who is silenced today). Debate calmly to spot contradictions before the timer ends.'
+                      : 'تطلع نتيجة الليل (من خرج ومن انحمى ومن تسكّت). تبدأون النقاش والشك لكشف المافيا قبل انتهاء العداد.'
+                  }
+                />
+                <GuideStep
+                  icon={<Vote className="w-4 h-4 text-rose-500" />}
+                  title={isEn ? '3. Vote & Win Condition' : '3. التصويت وشروط الفوز'}
+                  desc={
+                    isEn
+                      ? 'Vote out 1 suspect (or skip on a tie). Citizens win when ALL Mafia are out. Mafia wins the moment Mafia count equals or exceeds Citizens.'
+                      : 'تصوتون لإخراج مشتبه (أو تخطي عند التعادل). يفوز الصالحون بخروج كل المافيا، وتفوز المافيا فور تساوي عددها مع الصالحين أو تفوقها.'
+                  }
+                />
+              </div>
+
               <div className="space-y-2">
                 <h4 className="text-xs font-extrabold text-[var(--text-muted)]">
-                  {isEn ? 'Roles in This Game' : 'أدوار اللعبة'}
+                  {isEn ? 'All 7 Roles Explained' : 'شرح جميع الأدوار'}
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <RoleExplainerCard
-                    role="mafia_mayor"
-                    title={isEn ? 'Mafia Mayor (7+)' : 'عمدة المافيا (7+)'}
+                    role="mafia"
+                    title={isEn ? 'Mafia' : 'المافيا'}
                     desc={
                       isEn
-                        ? 'Joins at 7+ players and leads the night kill choice with the Mafia team.'
-                        : 'تنضم من 7 لاعبين وفوق وتختار من يُقتل ليلاً بالتنسيق مع المافيا.'
+                        ? 'Votes who to eliminate every night and pretends to be innocent.'
+                        : 'تختار ضحية كل ليلة وتمثل البراءة بالنهار.'
                     }
                   />
                   <RoleExplainerCard
@@ -364,26 +429,17 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                     title={isEn ? 'Silencer Mafia (5+)' : 'مافيا التسكيت (5+)'}
                     desc={
                       isEn
-                        ? 'Joins at 5+ players and silences 1 player each night so they cannot speak during Day debate.'
-                        : 'ينضم من 5 لاعبين وفوق، ويختار لاعباً كل ليلة ليُمنع من الكلام طوال نقاش النهار.'
+                        ? 'Mutes 1 player during Day debate (can still vote).'
+                        : 'يمنع لاعباً من الكلام طوال النهار (يصوت فقط).'
                     }
                   />
                   <RoleExplainerCard
-                    role="mafia"
-                    title={isEn ? 'Mafia' : 'المافيا'}
+                    role="mafia_mayor"
+                    title={isEn ? 'Mafia Mayor (7+)' : 'عمدة المافيا (7+)'}
                     desc={
                       isEn
-                        ? 'Only Mafia role for 3–4 players; teams up with Silencer at 5–6 and Mayor at 7+.'
-                        : 'الدور الوحيد للمافيا في 3–4 لاعبين، ومع التسكيت في 5–6 ومع العمدة من 7 وفوق.'
-                    }
-                  />
-                  <RoleExplainerCard
-                    role="sniper"
-                    title={isEn ? 'Citizen Sniper' : 'قناص الصالحين'}
-                    desc={
-                      isEn
-                        ? 'Has 1 single lethal shot for the entire match — save it or shoot 1 suspect at night.'
-                        : 'يملك طلقة واحدة فقط طوال اللعبة كلها لقتل شخص ليلاً قبل فوز أو خسارة المافيا.'
+                        ? 'Leads the Mafia team and breaks Mafia vote ties.'
+                        : 'تقود المافيا وترجّح القرار لو اختلفت أصواتهم.'
                     }
                   />
                   <RoleExplainerCard
@@ -391,60 +447,39 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
                     title={isEn ? 'Doctor' : 'الطبيب'}
                     desc={
                       isEn
-                        ? 'Protects 1 player each night; cancels Mafia attack if matched.'
-                        : 'يحمي لاعباً كل ليلة؛ لو اختار ضحية المافيا ينقذه!'
+                        ? 'Saves 1 player every night (can protect self).'
+                        : 'يحمي لاعباً كل ليلة ويمكنه حماية نفسه.'
                     }
                   />
                   <RoleExplainerCard
                     role="sheikh"
-                    title={isEn ? 'Sheikh' : 'الشيخ'}
+                    title={isEn ? 'Sheikh (4+)' : 'الشيخ (4+)'}
                     desc={
                       isEn
-                        ? 'Investigates 1 suspect per night and gets instant answer from Judge.'
-                        : 'يسأل الحكم عن شخص كل ليلة ويعرف إن كان مافيا أو بريء.'
+                        ? 'Checks 1 suspect per night: Mafia or Innocent.'
+                        : 'يكشف لاعب واحد كل ليلة: مافيا أم بريء.'
                     }
                   />
                   <RoleExplainerCard
-                    role="citizen"
-                    title={isEn ? 'Citizen' : 'المواطن'}
+                    role="sniper"
+                    title={isEn ? 'Citizen Sniper (6+)' : 'قناص الصالحين (6+)'}
                     desc={
                       isEn
-                        ? 'Debates during the day and raises hand to vote out Mafia.'
-                        : 'يناقش بالنهار ويصوت مع المجموعة لكشف المافيا.'
+                        ? 'Has 1 lethal bullet for the entire match.'
+                        : 'يملك طلقة واحدة قاتلة طوال اللعبة كلها.'
                     }
                   />
                 </div>
               </div>
 
-              <div className="space-y-2.5">
-                <GuideStep
-                  icon={<Crown className="w-4 h-4 text-amber-500" />}
-                  title={isEn ? '1. Pick Judge at the Top' : '١. تحديد الحكم من الأعلى (3 إلى 14 لاعب)'}
-                  desc={
-                    isEn
-                      ? 'Assign an external host or choose any player from the list as Judge. Active players must be 3 to 14.'
-                      : 'عيّن شخصاً خارجياً كحكم أو اختر أحد اللاعبين من القائمة. لازم يكون عدد المشاركين من 3 إلى 14.'
-                  }
-                />
-                <GuideStep
-                  icon={<Moon className="w-4 h-4 text-indigo-400" />}
-                  title={isEn ? '2. Judge Night Command Board' : '٢. لوحة الحكم الليلية'}
-                  desc={
-                    isEn
-                      ? 'Everyone closes eyes; Judge wakes Mafia Mayor & Mafia, Silencer, Doctor, Sheikh, and Sniper in order.'
-                      : 'الكل يغمض، والحكم يصحّي عمدة المافيا والمافيا، ثم التسكيت، الطبيب، الشيخ، وقناص الصالحين بالترتيب.'
-                  }
-                />
-                <GuideStep
-                  icon={<Trophy className="w-4 h-4 text-[var(--accent)]" />}
-                  title={isEn ? '3. Fair Immediate End & Voting' : '٣. حسم فوري وعادل ونقاش النهار'}
-                  desc={
-                    isEn
-                      ? 'Whenever Mafia are eliminated or equal/outnumber Citizens, the win triggers right away without extra steps.'
-                      : 'تنتهي الجولة فوراً وبكل عدل بمجرد خروج كل المافيا أو تساوي عددهم مع الصالحين أو تفوقهم.'
-                  }
-                />
-              </div>
+              <ScoreNote
+                title={isEn ? 'Exact Scoring System' : 'طريقة حساب النقاط الحقيقية'}
+                text={
+                  isEn
+                    ? '+3 pts for every Mafia member if Mafia wins; +2 pts for every Citizen-team player if Citizens win.'
+                    : '+3 نقاط لكل فرد من المافيا إذا فازت المافيا، و+2 نقطتان لكل فرد من الصالحين إذا فاز الصالحون.'
+                }
+              />
             </>
           )}
         </div>
@@ -469,7 +504,8 @@ export const GamesGuideModal: React.FC<GamesGuideModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

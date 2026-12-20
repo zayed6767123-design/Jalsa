@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, Copy, Download, ExternalLink, Share, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { AppLanguage } from '../types/game';
+import { copyTextSafely } from '../utils/share';
 import { soundFX } from '../utils/sound';
 
 interface PWAInstallButtonProps {
@@ -20,6 +21,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     isInstallable,
     isInstalled,
     isIOS,
+    isIOSChrome,
+    isIOSOtherBrowser,
+    isAndroid,
+    isXiaomi,
     isInAppBrowser,
     isNonChromeAndroid,
     chromeIntentUrl,
@@ -46,12 +51,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   const handleCopyUrl = async () => {
     soundFX.tap(soundEnabled);
-    try {
-      await navigator.clipboard?.writeText(window.location.href);
+    const ok = await copyTextSafely(window.location.href);
+    if (ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
-    } catch {
-      // Ignore clipboard failures
     }
   };
 
@@ -129,67 +132,230 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   </>
                 )}
               </button>
+              {isXiaomi && (
+                <p className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-card)] p-2.5 text-[11px] leading-relaxed">
+                  {isEn
+                    ? 'Redmi / Xiaomi tip: If no icon appears after installing, enable "Home screen shortcuts" permission for Chrome in Settings → Apps.'
+                    : 'ملاحظة لأجهزة ريدمي وشاومي: إذا لم تظهر الأيقونة بعد التثبيت، فعّل صلاحية «اختصارات الشاشة الرئيسية» لمتصفح Chrome من إعدادات الجوال ← التطبيقات.'}
+                </p>
+              )}
             </div>
           ) : isInAppBrowser && isIOS ? (
-            <ol className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed text-start">
-              <li className="flex items-start gap-2.5">
-                <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
-                <span>
-                  {isEn
-                    ? 'Tap the menu (⋯ or Share) and choose "Open in Safari".'
-                    : 'اضغط القائمة (⋯ أو مشاركة) واختر «فتح في Safari».'}
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <span className="tabular-nums font-bold text-[var(--accent)]">2.</span>
-                <span>
-                  {isEn
-                    ? 'Then tap Share → "Add to Home Screen".'
-                    : 'بعدها اضغط مشاركة ← «إضافة إلى الصفحة الرئيسية» لتفتح كتطبيق مستقل.'}
-                </span>
-              </li>
-            </ol>
+            <div className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed text-start">
+              <p>
+                {isEn
+                  ? 'Apple only allows adding standalone apps from Safari or Chrome (not inside chat/social apps):'
+                  : 'آيفون لا يسمح بتثبيت التطبيق من داخل تطبيقات المحادثة والتواصل مباشرة. افتح الرابط أولاً:'}
+              </p>
+              <ol className="space-y-2.5">
+                <li className="flex items-start gap-2.5">
+                  <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
+                  <span>
+                    {isEn
+                      ? 'Tap the menu (⋯ or Share) and choose "Open in Safari" (or copy the link below and paste it in Safari).'
+                      : 'اضغط القائمة (⋯ أو مشاركة) واختر «فتح في Safari» (أو انسخ الرابط والصقه في Safari).'}
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="tabular-nums font-bold text-[var(--accent)]">2.</span>
+                  <span>
+                    {isEn
+                      ? 'Tap Share → "Add to Home Screen" → "Add".'
+                      : 'بعدها اضغط مشاركة ← «إضافة إلى الصفحة الرئيسية» ← «إضافة» ليفتح كتطبيق مستقل.'}
+                  </span>
+                </li>
+              </ol>
+              <button
+                type="button"
+                onClick={handleCopyUrl}
+                className="w-full min-h-[42px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] text-xs font-bold text-[var(--text-main)] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-500" />
+                    <span>{isEn ? 'Link copied!' : 'تم نسخ الرابط!'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4 text-[var(--accent)]" />
+                    <span>{isEn ? 'Copy link for Safari' : 'نسخ الرابط لفتحه في Safari'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          ) : isIOS && isIOSChrome ? (
+            <div className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed text-start">
+              <p className="text-xs">
+                {isEn
+                  ? 'Apple blocks automatic install popups on iPhone, so add it in 3 quick taps from Chrome (iOS 16.4+):'
+                  : 'آبل تمنع نافذة التثبيت التلقائية على آيفون، لكن تقدر تضيفها من Chrome بثلاث ضغطات (على إصدار iOS 16.4 فأحدث):'}
+              </p>
+              <ol className="space-y-2.5">
+                <li className="flex items-start gap-2.5">
+                  <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
+                  <span>
+                    {isEn ? (
+                      <>
+                        Tap the{' '}
+                        <strong className="text-[var(--text-main)] inline-flex items-center gap-1">
+                          Share <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" />
+                        </strong>{' '}
+                        icon inside the address bar at the top.
+                      </>
+                    ) : (
+                      <>
+                        اضغط أيقونة{' '}
+                        <strong className="text-[var(--text-main)] inline-flex items-center gap-1">
+                          المشاركة <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" />
+                        </strong>{' '}
+                        الموجودة داخل شريط العنوان بالأعلى.
+                      </>
+                    )}
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="tabular-nums font-bold text-[var(--accent)]">2.</span>
+                  <span>
+                    {isEn ? (
+                      <>
+                        Scroll down and tap{' '}
+                        <strong className="text-[var(--text-main)]">Add to Home Screen</strong>.
+                      </>
+                    ) : (
+                      <>
+                        انزل للأسفل واختر{' '}
+                        <strong className="text-[var(--text-main)]">إضافة إلى الصفحة الرئيسية</strong>.
+                      </>
+                    )}
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="tabular-nums font-bold text-[var(--accent)]">3.</span>
+                  <span>
+                    {isEn ? (
+                      <>
+                        Tap <strong className="text-[var(--text-main)]">Add</strong> — it will appear
+                        as a full-screen offline app icon.
+                      </>
+                    ) : (
+                      <>
+                        اضغط <strong className="text-[var(--text-main)]">إضافة</strong> — وستظهر كأيقونة
+                        تطبيق مستقل بدون شريط متصفح وبدون نت.
+                      </>
+                    )}
+                  </span>
+                </li>
+              </ol>
+              <p className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-card)] p-2.5 text-[11px] leading-relaxed">
+                {isEn
+                  ? 'If "Add to Home Screen" does not show in Chrome, copy the link and open it in Safari.'
+                  : 'إذا لم يظهر خيار «إضافة إلى الصفحة الرئيسية» في Chrome، انسخ الرابط وافتحه في Safari.'}
+              </p>
+              <button
+                type="button"
+                onClick={handleCopyUrl}
+                className="w-full min-h-[42px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] text-xs font-bold text-[var(--text-main)] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-500" />
+                    <span>{isEn ? 'Link copied!' : 'تم نسخ الرابط!'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4 text-[var(--accent)]" />
+                    <span>{isEn ? 'Copy link for Safari' : 'نسخ الرابط لفتحه في Safari'}</span>
+                  </>
+                )}
+              </button>
+            </div>
           ) : isIOS ? (
-            <ol className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed text-start">
-              <li className="flex items-start gap-2.5">
-                <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
-                <span>
-                  {isEn ? (
+            <div className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed text-start">
+              <p className="text-xs">
+                {isEn
+                  ? isIOSOtherBrowser
+                    ? 'For best results on iPhone, open this link in Safari or Chrome and follow these steps:'
+                    : 'Apple blocks automatic install popups on iPhone, so add Jalsa manually in 3 quick taps:'
+                  : isIOSOtherBrowser
+                    ? 'لأفضل نتيجة على آيفون، افتح الرابط في Safari أو Chrome واتبع الخطوات التالية:'
+                    : 'آبل تمنع نافذة التثبيت التلقائية على كل أجهزة آيفون، لكن التثبيت يدوي وبسيط في ٣ خطوات:'}
+              </p>
+              <ol className="space-y-2.5">
+                <li className="flex items-start gap-2.5">
+                  <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
+                  <span>
+                    {isEn ? (
+                      <>
+                        Tap the{' '}
+                        <strong className="text-[var(--text-main)] inline-flex items-center gap-1">
+                          Share <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" />
+                        </strong>{' '}
+                        button in Safari (bottom bar).
+                      </>
+                    ) : (
+                      <>
+                        اضغط زر{' '}
+                        <strong className="text-[var(--text-main)] inline-flex items-center gap-1">
+                          المشاركة <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" />
+                        </strong>{' '}
+                        في سفاري (أسفل الشاشة).
+                      </>
+                    )}
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="tabular-nums font-bold text-[var(--accent)]">2.</span>
+                  <span>
+                    {isEn ? (
+                      <>
+                        Scroll down and choose{' '}
+                        <strong className="text-[var(--text-main)]">Add to Home Screen</strong>.
+                      </>
+                    ) : (
+                      <>
+                        انزل للأسفل واختر{' '}
+                        <strong className="text-[var(--text-main)]">إضافة إلى الصفحة الرئيسية</strong>.
+                      </>
+                    )}
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="tabular-nums font-bold text-[var(--accent)]">3.</span>
+                  <span>
+                    {isEn ? (
+                      <>
+                        Keep <strong className="text-[var(--text-main)]">Open as Web App</strong> on
+                        (if shown) and tap <strong className="text-[var(--text-main)]">Add</strong>.
+                      </>
+                    ) : (
+                      <>
+                        تأكد أن خيار <strong className="text-[var(--text-main)]">فتح كتطبيق ويب</strong>{' '}
+                        مفعّل (إن ظهر) ثم اضغط <strong className="text-[var(--text-main)]">إضافة</strong>.
+                      </>
+                    )}
+                  </span>
+                </li>
+              </ol>
+              {isIOSOtherBrowser && (
+                <button
+                  type="button"
+                  onClick={handleCopyUrl}
+                  className="w-full min-h-[42px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] text-xs font-bold text-[var(--text-main)] flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {copied ? (
                     <>
-                      Tap the{' '}
-                      <strong className="text-[var(--text-main)] inline-flex items-center gap-1">
-                        Share <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" />
-                      </strong>{' '}
-                      button in Safari.
+                      <Check className="w-4 h-4 text-emerald-500" />
+                      <span>{isEn ? 'Link copied!' : 'تم نسخ الرابط!'}</span>
                     </>
                   ) : (
                     <>
-                      اضغط على زر{' '}
-                      <strong className="text-[var(--text-main)] inline-flex items-center gap-1">
-                        المشاركة <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" />
-                      </strong>{' '}
-                      في سفاري.
+                      <Copy className="w-4 h-4 text-[var(--accent)]" />
+                      <span>{isEn ? 'Copy link for Safari' : 'نسخ الرابط لفتحه في Safari'}</span>
                     </>
                   )}
-                </span>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <span className="tabular-nums font-bold text-[var(--accent)]">2.</span>
-                <span>
-                  {isEn ? (
-                    <>
-                      Choose <strong className="text-[var(--text-main)]">Add to Home Screen</strong>{' '}
-                      to play standalone offline anytime.
-                    </>
-                  ) : (
-                    <>
-                      اختر <strong className="text-[var(--text-main)]">إضافة إلى الصفحة الرئيسية</strong>{' '}
-                      ليعمل كتطبيق مستقل بدون إنترنت أو متصفح.
-                    </>
-                  )}
-                </span>
-              </li>
-            </ol>
+                </button>
+              )}
+            </div>
           ) : (
             <div className="mt-4 space-y-3 text-sm text-[var(--text-muted)] leading-relaxed text-start">
               <ol className="space-y-2.5">
@@ -197,7 +363,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   <span className="tabular-nums font-bold text-[var(--accent)]">1.</span>
                   <span>
                     {isEn
-                      ? 'Wait 3 seconds for offline data to finish loading, or tap the Chrome menu (⋮).'
+                      ? 'Tap the Chrome menu (⋮) at the top corner.'
                       : 'اضغط قائمة المتصفح (⋮) بالأعلى.'}
                   </span>
                 </li>
@@ -217,6 +383,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                   </span>
                 </li>
               </ol>
+              {isXiaomi && (
+                <p className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-card)] p-2.5 text-[11px] leading-relaxed">
+                  {isEn
+                    ? 'Redmi / Xiaomi tip: If the icon does not appear, enable "Home screen shortcuts" permission for Chrome in Settings → Apps.'
+                    : 'ملاحظة لأجهزة ريدمي وشاومي: إذا لم تظهر الأيقونة بعد التثبيت، فعّل صلاحية «اختصارات الشاشة الرئيسية» لمتصفح Chrome من إعدادات الجوال ← التطبيقات.'}
+                </p>
+              )}
               {chromeIntentUrl && (
                 <a
                   href={chromeIntentUrl}
@@ -287,14 +460,22 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-[var(--accent-fg)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
         >
           <Download className="w-4 h-4 shrink-0" />
-          <span>{isEn ? 'Install App on Your Phone' : 'تثبيت التطبيق على هاتفك'}</span>
+          <span>
+            {isIOS
+              ? isEn
+                ? 'Add App to iPhone Home Screen'
+                : 'طريقة التثبيت على آيفون'
+              : isEn
+                ? 'Install App on Your Phone'
+                : 'تثبيت التطبيق على هاتفك'}
+          </span>
         </button>
         {guideModal}
       </>
     );
   }
 
-  if (!isInstallable && !isIOS && !needsChromeSwitch) return null;
+  if (!isInstallable && !isIOS && !isAndroid && !needsChromeSwitch) return null;
 
   return (
     <>
@@ -304,7 +485,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         className="min-h-[38px] flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-1.5 text-xs font-bold text-[var(--accent-fg)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
-        <span>{isEn ? 'Install' : 'تثبيت'}</span>
+        <span>{isIOS ? (isEn ? 'Add App' : 'تثبيت') : isEn ? 'Install' : 'تثبيت'}</span>
       </button>
       {guideModal}
     </>

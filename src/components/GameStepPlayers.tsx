@@ -4,6 +4,7 @@ import { PLAYER_ACCENTS } from '../data/gameData';
 import { AppLanguage, Player } from '../types/game';
 import { soundFX } from '../utils/sound';
 import { CategoryIconBadge } from './CategoryArtwork';
+import { GroupSelectorBar } from './GroupSelectorBar';
 
 interface GameStepPlayersProps {
   players: Player[];
@@ -62,8 +63,8 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-4 overflow-hidden">
-        <div className="flex items-center justify-between gap-2">
+      <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             {categoryId && <CategoryIconBadge categoryId={categoryId} size="md" />}
             <div className="text-start min-w-0">
@@ -77,9 +78,16 @@ export const GameStepPlayers: React.FC<GameStepPlayersProps> = ({
               </h3>
             </div>
           </div>
-          <span className="tabular-nums text-xs font-extrabold text-[var(--text-muted)] shrink-0">
-            {players.length} / {maxPlayers}
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <GroupSelectorBar
+              players={players}
+              soundEnabled={soundEnabled}
+              language={language}
+            />
+            <span className="tabular-nums text-xs font-extrabold text-[var(--text-muted)] shrink-0">
+              {players.length} / {maxPlayers}
+            </span>
+          </div>
         </div>
 
         <form onSubmit={handleAdd} className="flex items-stretch gap-2 w-full min-w-0">

@@ -18,6 +18,7 @@ import { BARA_ALSALFA_CATEGORIES } from '../../data/gameData';
 import { AppLanguage, AppSettings, LocalizedText, Player } from '../../types/game';
 import { soundFX, triggerHaptic } from '../../utils/sound';
 import { speakText, stopSpeech } from '../../utils/speech';
+import { pickUnusedItem } from '../../utils/usedWords';
 import { CategoryArtwork, CategoryIconBadge } from '../CategoryArtwork';
 import { GameHudBar } from '../GameHudBar';
 import { GameResultsPodium } from '../GameResultsPodium';
@@ -123,8 +124,12 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
   }, [players, secretWord.ar, questionRoundSeed]);
 
   const startRound = () => {
+    if (players.length < 3) {
+      setStage('PLAYERS');
+      return;
+    }
     const words = selectedCategory.words;
-    const chosenWord = words[Math.floor(Math.random() * words.length)];
+    const chosenWord = pickUnusedItem(words, `bara:${selectedCategory.id}`, (w) => w.ar);
     const chosenImpostor = players[Math.floor(Math.random() * players.length)];
 
     const decoys = shuffleArray(words.filter((w) => w.ar !== chosenWord.ar)).slice(0, 7);
@@ -1166,7 +1171,23 @@ export const BaraAlSalfaGame: React.FC<BaraAlSalfaGameProps> = ({
           </div>
 
           <GameResultsPodium
+            gameId="bara-alsalfa"
             title={isEn ? 'Out of the Loop Results' : 'نتائج جولة برا السالفة'}
+            shareHighlight={
+              impostorPlayer
+                ? isEn
+                  ? `${impostorPlayer.name} was out of the loop${
+                      impostorGuess?.ar === secretWord.ar
+                        ? ' and guessed the secret word!'
+                        : ' and got caught!'
+                    }`
+                  : `${impostorPlayer.name} كان برا السالفة${
+                      impostorGuess?.ar === secretWord.ar
+                        ? ' وجاب الكلمة صح!'
+                        : ' وانكشف!'
+                    }`
+                : undefined
+            }
             players={players}
             language={lang}
             soundEnabled={settings.soundEnabled}

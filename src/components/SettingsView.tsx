@@ -2,16 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AudioLines,
+  Bot,
   Check,
   ChevronLeft,
   ChevronRight,
   Code2,
   Copy,
+  Crown,
   ExternalLink,
   Flag,
   Languages,
   Palette,
   Play,
+  RotateCcw,
   Share2,
   Smartphone,
   Timer,
@@ -23,9 +26,15 @@ import {
 } from 'lucide-react';
 import { APP_THEMES, getThemeById } from '../data/themes';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { AppLanguage, AppSettings, ThemeCategory } from '../types/game';
-import { shareJalsaApp } from '../utils/share';
+import { AppLanguage, AppSettings, GameId, ThemeCategory } from '../types/game';
+import {
+  copyTextSafely as copyTextHelper,
+  getGameShareUrl,
+  getInviteMessage,
+  shareJalsaApp,
+} from '../utils/share';
 import { soundFX } from '../utils/sound';
+import { clearUsedWords, getTotalUsedWordsCount } from '../utils/usedWords';
 import {
   getVoicesForLanguage,
   speakText,
@@ -115,6 +124,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const isEn = lang === 'en';
 
   const [shareFeedback, setShareFeedback] = useState<'idle' | 'shared' | 'copied'>('idle');
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [copiedGameLink, setCopiedGameLink] = useState<GameId | null>(null);
+  const [usedWordsCount, setUsedWordsCount] = useState<number>(() => getTotalUsedWordsCount());
+  const [usedWordsResetDone, setUsedWordsResetDone] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [showDeveloperModal, setShowDeveloperModal] = useState(false);
@@ -149,16 +162,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const copyTextSafely = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const el = document.createElement('textarea');
-      el.value = text;
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand('copy');
-      document.body.removeChild(el);
-    }
+    await copyTextHelper(text);
   };
 
   const handleCopyIdea = async () => {
@@ -554,6 +558,99 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
+      {/* Default Mafia Judge Mode */}
+      <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
+        <div className="flex items-center gap-2.5">
+          <div className="w-10 h-10 rounded-xl bg-[var(--secondary-soft)] flex items-center justify-center shrink-0">
+            {(settings.mafiaJudgeMode ?? 'human') === 'auto' ? (
+              <Bot className="w-5 h-5 text-[var(--secondary)]" />
+            ) : (
+              <Crown className="w-5 h-5 text-[var(--secondary)]" />
+            )}
+          </div>
+          <div className="text-start">
+            <h3 className="text-sm font-bold text-[var(--text-main)]">
+              {isEn ? 'Default Mafia Judge Mode' : 'وضع حكم المافيا الافتراضي'}
+            </h3>
+            <p className="text-xs text-[var(--text-muted)]">
+              {isEn
+                ? 'Choose your default mode (can also switch before any round)'
+                : 'اختر الوضع المفضّل عند بدء المافيا (وتقدر تغيّره قبل كل جولة)'}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.tap(settings.soundEnabled);
+              onUpdateSettings({ mafiaJudgeMode: 'human' });
+            }}
+            className={`min-h-[44px] rounded-2xl flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all cursor-pointer ${
+              (settings.mafiaJudgeMode ?? 'human') === 'human'
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
+                : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-card)] hover:text-[var(--text-main)]'
+            }`}
+          >
+            <Crown className="w-4 h-4 shrink-0" />
+            <span>{isEn ? 'Human Judge' : 'حكم بشري'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.tap(settings.soundEnabled);
+              onUpdateSettings({ mafiaJudgeMode: 'auto' });
+            }}
+            className={`min-h-[44px] rounded-2xl flex items-center justify-center gap-1.5 text-xs font-extrabold transition-all cursor-pointer ${
+              (settings.mafiaJudgeMode ?? 'human') === 'auto'
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
+                : 'bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-card)] hover:text-[var(--text-main)]'
+            }`}
+          >
+            <Bot className="w-4 h-4 shrink-0" />
+            <span>{isEn ? 'Auto Judge' : 'حكم آلي'}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Anti-Repeat Word Memory */}
+      <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 flex items-center justify-between gap-3 shadow-sm">
+        <div className="text-start min-w-0">
+          <h3 className="text-sm font-bold text-[var(--text-main)]">
+            {isEn ? 'Played Words Memory' : 'منع تكرار الكلمات'}
+          </h3>
+          <p className="text-xs text-[var(--text-muted)] tabular-nums">
+            {isEn
+              ? `${usedWordsCount} words remembered as already played`
+              : `تم حفظ ${usedWordsCount} كلمة لعدم تكرارها في الجولات القادمة`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            soundFX.success(settings.soundEnabled);
+            clearUsedWords();
+            setUsedWordsCount(0);
+            setUsedWordsResetDone(true);
+            window.setTimeout(() => setUsedWordsResetDone(false), 2400);
+          }}
+          className="min-h-[42px] flex items-center gap-1.5 rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer shrink-0 whitespace-nowrap"
+        >
+          {usedWordsResetDone ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-emerald-500" />
+              <span className="text-emerald-500">{isEn ? 'Reset!' : 'تم التصفير'}</span>
+            </>
+          ) : (
+            <>
+              <RotateCcw className="w-3.5 h-3.5 text-[var(--accent)]" />
+              <span>{isEn ? 'Reset' : 'إعادة ضبط'}</span>
+            </>
+          )}
+        </button>
+      </section>
+
       {/* Developer Option (TikTok) */}
       <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
         <div className="flex items-start gap-3 text-start">
@@ -643,13 +740,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </section>
 
-      {/* PWA Install, Offline & Share */}
+      {/* PWA Install, Offline & Growth Sharing */}
       <section className="rounded-3xl border border-[var(--border-card)] bg-[var(--bg-card)] p-4 space-y-3 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <WifiOff className="w-4 h-4 text-[var(--accent)]" />
             <h3 className="text-sm font-bold text-[var(--text-main)]">
-              {isEn ? 'Offline Mode, Install & Share' : 'التثبيت والأوفلاين والمشاركة'}
+              {isEn ? 'Install, Share & Invite Friends' : 'التثبيت ونشر اللعبة بين أصدقائك'}
             </h3>
           </div>
           <span className="text-xs font-bold text-emerald-500">
@@ -663,37 +760,115 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </span>
         </div>
         <PWAInstallButton variant="full" language={lang} soundEnabled={settings.soundEnabled} />
-        <button
-          type="button"
-          onClick={async () => {
-            const outcome = await shareJalsaApp(lang, settings.soundEnabled);
-            if (outcome === 'shared' || outcome === 'copied') {
-              setShareFeedback(outcome);
-              window.setTimeout(() => setShareFeedback('idle'), 2600);
-            }
-          }}
-          className="btn-arcade-soft w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-4 text-xs sm:text-sm font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
-        >
-          {shareFeedback !== 'idle' ? (
-            <>
-              <Check className="w-4 h-4 text-emerald-500 shrink-0" />
-              <span className="text-emerald-500">
-                {shareFeedback === 'shared'
-                  ? isEn
-                    ? 'Shared!'
-                    : 'تمت المشاركة!'
-                  : isEn
-                    ? 'Link Copied! Ready to Share'
-                    : 'تم نسخ رابط الموقع للمشاركة!'}
-              </span>
-            </>
-          ) : (
-            <>
-              <Share2 className="w-4 h-4 text-[var(--accent)] shrink-0" />
-              <span>{isEn ? 'Share Game Website' : 'مشاركة رابط اللعبة مع أصدقائك'}</span>
-            </>
-          )}
-        </button>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              const outcome = await shareJalsaApp(lang, settings.soundEnabled);
+              if (outcome === 'shared' || outcome === 'copied') {
+                setShareFeedback(outcome);
+                window.setTimeout(() => setShareFeedback('idle'), 2600);
+              }
+            }}
+            className="btn-arcade w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-xs font-extrabold text-[var(--accent-fg)] cursor-pointer"
+          >
+            {shareFeedback !== 'idle' ? (
+              <>
+                <Check className="w-4 h-4 shrink-0" />
+                <span>
+                  {shareFeedback === 'shared'
+                    ? isEn
+                      ? 'Shared!'
+                      : 'تمت المشاركة!'
+                    : isEn
+                      ? 'Link Copied!'
+                      : 'تم نسخ الرابط!'}
+                </span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-4 h-4 shrink-0" />
+                <span>{isEn ? 'Share App Link' : 'مشاركة رابط اللعبة'}</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={async () => {
+              soundFX.success(settings.soundEnabled);
+              await copyTextHelper(getInviteMessage(lang));
+              setInviteCopied(true);
+              window.setTimeout(() => setInviteCopied(false), 2400);
+            }}
+            className="btn-arcade-soft w-full min-h-[46px] flex items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-4 text-xs font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
+          >
+            {inviteCopied ? (
+              <>
+                <Check className="w-4 h-4 text-emerald-500 shrink-0" />
+                <span className="text-emerald-500">
+                  {isEn ? 'Invite Copied!' : 'تم نسخ رسالة الدعوة!'}
+                </span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                <span>{isEn ? 'Copy Invite Message' : 'نسخ رسالة دعوة جاهزة'}</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Direct Per-Game Share Links */}
+        <div className="pt-2 border-t border-[var(--border-card)] space-y-2 text-start">
+          <p className="text-[11px] font-bold text-[var(--text-muted)]">
+            {isEn
+              ? 'Send a direct link that opens a specific game right away:'
+              : 'أرسل رابطاً مباشراً يفتح لعبة محددة فوراً عند أصدقائك:'}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { id: 'bara-alsalfa', ar: 'برا السالفة', en: 'Out of Loop' },
+                { id: 'mafia', ar: 'المافيا', en: 'Mafia' },
+                { id: 'secret-word', ar: 'كلمة السر', en: 'Secret Word' },
+                { id: 'charades', ar: 'بدون كلام', en: 'Charades' },
+              ] as const
+            ).map((g) => {
+              const isCopied = copiedGameLink === g.id;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={async () => {
+                    soundFX.success(settings.soundEnabled);
+                    await copyTextHelper(getGameShareUrl(g.id));
+                    setCopiedGameLink(g.id);
+                    window.setTimeout(() => {
+                      setCopiedGameLink((cur) => (cur === g.id ? null : cur));
+                    }, 2200);
+                  }}
+                  className="min-h-[40px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-subtle)] px-2.5 flex items-center justify-center gap-1.5 text-[11px] font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
+                >
+                  {isCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      <span className="text-emerald-500 truncate">
+                        {isEn ? 'Copied!' : 'تم النسخ'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3 text-[var(--accent)] shrink-0" />
+                      <span className="truncate">{isEn ? g.en : g.ar}</span>
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
       {/* Clear data */}

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { AppLanguage } from '../types/game';
-import { shareJalsaApp } from '../utils/share';
+import { copyTextSafely, shareJalsaApp } from '../utils/share';
 import { soundFX } from '../utils/sound';
 import { JalsaLogo } from './JalsaLogo';
 
@@ -35,6 +35,9 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
     isInstallable,
     isInstalled,
     isIOS,
+    isIOSChrome,
+    isIOSOtherBrowser,
+    isXiaomi,
     isInAppBrowser,
     isNonChromeAndroid,
     chromeIntentUrl,
@@ -65,12 +68,10 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
 
   const handleCopyLink = async () => {
     soundFX.tap(soundEnabled);
-    try {
-      await navigator.clipboard?.writeText(window.location.href);
+    const ok = await copyTextSafely(window.location.href);
+    if (ok) {
       setCopiedUrl(true);
       window.setTimeout(() => setCopiedUrl(false), 2200);
-    } catch {
-      // Ignore clipboard failures
     }
   };
 
@@ -145,12 +146,22 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
               </div>
               <div className="min-w-0">
                 <span className="block text-sm font-extrabold">
-                  {isEn ? 'Download App on Your Phone' : 'تنزيل التطبيق على هاتفك'}
+                  {isIOS
+                    ? isEn
+                      ? 'Add App to iPhone Home Screen'
+                      : 'تثبيت التطبيق على آيفون'
+                    : isEn
+                      ? 'Download App on Your Phone'
+                      : 'تنزيل التطبيق على هاتفك'}
                 </span>
                 <span className="block text-[11px] opacity-90 truncate">
-                  {isEn
-                    ? 'Opens full-screen like a native app · Offline'
-                    : 'يفتح كتطبيق طبيعي بدون متصفح · أوفلاين'}
+                  {isIOS
+                    ? isEn
+                      ? '3 quick taps · Opens full-screen offline'
+                      : '٣ خطوات بسيطة · يفتح كتطبيق مستقل بدون نت'
+                    : isEn
+                      ? 'Opens full-screen like a native app · Offline'
+                      : 'يفتح كتطبيق طبيعي بدون متصفح · أوفلاين'}
                 </span>
               </div>
             </div>
@@ -171,13 +182,17 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
                       ? isEn
                         ? 'Open in Safari first to install'
                         : 'افتح الرابط في Safari أولاً للتثبيت'
-                      : isIOS
+                      : isIOS && isIOSChrome
                         ? isEn
-                          ? 'Install cleanly on iPhone / iPad'
-                          : 'تثبيت التطبيق على iPhone بدون متصفح'
-                        : isEn
-                          ? 'Install cleanly on Android / Chrome'
-                          : 'تثبيت التطبيق على هاتفك'}
+                          ? 'Add Jalsa from Chrome on iPhone (iOS 16.4+)'
+                          : 'إضافة جلسة من Chrome على آيفون'
+                        : isIOS
+                          ? isEn
+                            ? 'Install cleanly on iPhone / iPad'
+                            : 'تثبيت التطبيق على iPhone بدون متصفح'
+                          : isEn
+                            ? 'Install cleanly on Android / Chrome'
+                            : 'تثبيت التطبيق على هاتفك'}
                 </span>
               </p>
 
@@ -214,55 +229,162 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
                       </>
                     )}
                   </button>
+                  {isXiaomi && (
+                    <p className="rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] p-2 text-[11px] text-[var(--text-muted)] leading-relaxed">
+                      {isEn
+                        ? 'Redmi / Xiaomi tip: If no icon appears, enable "Home screen shortcuts" permission for Chrome in Settings → Apps.'
+                        : 'ملاحظة لأجهزة ريدمي وشاومي: إذا لم تظهر الأيقونة، فعّل صلاحية «اختصارات الشاشة الرئيسية» لمتصفح Chrome من الإعدادات ← التطبيقات.'}
+                    </p>
+                  )}
                 </div>
               ) : isInAppBrowser && isIOS ? (
-                <ol className="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
-                  <li>
-                    {isEn
-                      ? '1. Tap the menu (⋯ or Share) and choose "Open in Safari".'
-                      : '١. اضغط على القائمة (⋯ أو مشاركة) واختر «فتح في Safari».'}
-                  </li>
-                  <li>
-                    {isEn
-                      ? '2. Then tap Share → "Add to Home Screen" so it launches full-screen as a real app.'
-                      : '٢. بعدها اضغط مشاركة ← «إضافة إلى الصفحة الرئيسية» ليفتح كتطبيق مستقل.'}
-                  </li>
-                </ol>
+                <div className="space-y-2">
+                  <ol className="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
+                    <li>
+                      {isEn
+                        ? '1. Tap the menu (⋯ or Share) and choose "Open in Safari" (or copy the link below).'
+                        : '١. اضغط على القائمة (⋯ أو مشاركة) واختر «فتح في Safari» (أو انسخ الرابط أدناه).'}
+                    </li>
+                    <li>
+                      {isEn
+                        ? '2. Then tap Share → "Add to Home Screen" → "Add".'
+                        : '٢. بعدها اضغط مشاركة ← «إضافة إلى الصفحة الرئيسية» ← «إضافة».'}
+                    </li>
+                  </ol>
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="w-full min-h-[38px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-bold text-[var(--text-main)] flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedUrl ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>{isEn ? 'Copied!' : 'تم النسخ!'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        <span>{isEn ? 'Copy link for Safari' : 'نسخ الرابط لفتحه في Safari'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              ) : isIOS && isIOSChrome ? (
+                <div className="space-y-2">
+                  <ol className="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
+                    <li className="flex items-start gap-1.5">
+                      <span className="font-extrabold text-[var(--text-main)]">١.</span>
+                      <span>
+                        {isEn ? (
+                          <>
+                            Tap <strong className="text-[var(--text-main)]">Share</strong>{' '}
+                            <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" /> inside the
+                            top address bar in Chrome.
+                          </>
+                        ) : (
+                          <>
+                            اضغط زر <strong className="text-[var(--text-main)]">المشاركة</strong>{' '}
+                            <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" /> داخل شريط
+                            العنوان بالأعلى في Chrome.
+                          </>
+                        )}
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="font-extrabold text-[var(--text-main)]">٢.</span>
+                      <span>
+                        {isEn ? (
+                          <>
+                            Scroll down, choose{' '}
+                            <strong className="text-[var(--text-main)]">Add to Home Screen</strong>,
+                            then tap <strong className="text-[var(--text-main)]">Add</strong>.
+                          </>
+                        ) : (
+                          <>
+                            انزل للأسفل واختر{' '}
+                            <strong className="text-[var(--text-main)]">إضافة إلى الصفحة الرئيسية</strong>{' '}
+                            ثم اضغط <strong className="text-[var(--text-main)]">إضافة</strong>.
+                          </>
+                        )}
+                      </span>
+                    </li>
+                  </ol>
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="w-full min-h-[38px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-bold text-[var(--text-main)] flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedUrl ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        <span>{isEn ? 'Copied!' : 'تم النسخ!'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />
+                        <span>{isEn ? 'Missing? Copy link for Safari' : 'لم يظهر؟ انسخ الرابط لـ Safari'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               ) : isIOS ? (
-                <ol className="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
-                  <li className="flex items-start gap-1.5">
-                    <span className="font-extrabold text-[var(--text-main)]">١.</span>
-                    <span>
-                      {isEn ? (
+                <div className="space-y-2">
+                  <ol className="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
+                    <li className="flex items-start gap-1.5">
+                      <span className="font-extrabold text-[var(--text-main)]">١.</span>
+                      <span>
+                        {isEn ? (
+                          <>
+                            Tap <strong className="text-[var(--text-main)]">Share</strong>{' '}
+                            <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" /> in Safari.
+                          </>
+                        ) : (
+                          <>
+                            اضغط زر <strong className="text-[var(--text-main)]">المشاركة</strong>{' '}
+                            <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" /> في متصفح Safari.
+                          </>
+                        )}
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-1.5">
+                      <span className="font-extrabold text-[var(--text-main)]">٢.</span>
+                      <span>
+                        {isEn ? (
+                          <>
+                            Tap <strong className="text-[var(--text-main)]">Add to Home Screen</strong>{' '}
+                            (keep "Open as Web App" on if shown), then tap{' '}
+                            <strong className="text-[var(--text-main)]">Add</strong>.
+                          </>
+                        ) : (
+                          <>
+                            اختر <strong className="text-[var(--text-main)]">إضافة إلى الصفحة الرئيسية</strong>{' '}
+                            (تأكد من تفعيل «فتح كتطبيق ويب» إن ظهر) ثم{' '}
+                            <strong className="text-[var(--text-main)]">إضافة</strong>.
+                          </>
+                        )}
+                      </span>
+                    </li>
+                  </ol>
+                  {isIOSOtherBrowser && (
+                    <button
+                      type="button"
+                      onClick={handleCopyLink}
+                      className="w-full min-h-[38px] rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] text-xs font-bold text-[var(--text-main)] flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      {copiedUrl ? (
                         <>
-                          Tap <strong className="text-[var(--text-main)]">Share</strong>{' '}
-                          <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" /> in Safari.
+                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          <span>{isEn ? 'Copied!' : 'تم النسخ!'}</span>
                         </>
                       ) : (
                         <>
-                          اضغط زر <strong className="text-[var(--text-main)]">المشاركة</strong>{' '}
-                          <Share className="w-3.5 h-3.5 inline text-[var(--accent)]" /> في متصفح Safari.
+                          <Copy className="w-3.5 h-3.5 text-[var(--accent)]" />
+                          <span>{isEn ? 'Copy link for Safari' : 'نسخ الرابط لفتحه في Safari'}</span>
                         </>
                       )}
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-1.5">
-                    <span className="font-extrabold text-[var(--text-main)]">٢.</span>
-                    <span>
-                      {isEn ? (
-                        <>
-                          Tap <strong className="text-[var(--text-main)]">Add to Home Screen</strong>{' '}
-                          — opens standalone without Safari bars!
-                        </>
-                      ) : (
-                        <>
-                          اختر <strong className="text-[var(--text-main)]">إضافة إلى الصفحة الرئيسية</strong>{' '}
-                          — وسيفتح بعدها كتطبيق مستقل بدون شريط متصفح!
-                        </>
-                      )}
-                    </span>
-                  </li>
-                </ol>
+                    </button>
+                  )}
+                </div>
               ) : (
                 <div className="space-y-2">
                   <ol className="space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
@@ -277,6 +399,13 @@ export const BrowserLaunchPrompt: React.FC<BrowserLaunchPromptProps> = ({
                         : '٢. اختر «تثبيت التطبيق» أو «إضافة للشاشة الرئيسية» ← ثم اختر «تثبيت» وليس «اختصار».'}
                     </li>
                   </ol>
+                  {isXiaomi && (
+                    <p className="rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] p-2 text-[11px] text-[var(--text-muted)] leading-relaxed">
+                      {isEn
+                        ? 'Redmi / Xiaomi tip: If no icon appears, enable "Home screen shortcuts" permission for Chrome in Settings → Apps.'
+                        : 'ملاحظة لأجهزة ريدمي وشاومي: إذا لم تظهر الأيقونة، فعّل صلاحية «اختصارات الشاشة الرئيسية» لمتصفح Chrome من الإعدادات ← التطبيقات.'}
+                    </p>
+                  )}
                   {chromeIntentUrl && (
                     <a
                       href={chromeIntentUrl}

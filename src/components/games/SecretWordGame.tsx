@@ -10,6 +10,7 @@ import { SECRET_WORDS } from '../../data/gameData';
 import { AppLanguage, AppSettings, Player } from '../../types/game';
 import { soundFX, triggerHaptic } from '../../utils/sound';
 import { speakText, stopSpeech } from '../../utils/speech';
+import { pickUnusedIndex } from '../../utils/usedWords';
 import { CategoryIconBadge } from '../CategoryArtwork';
 import { CircularTimer } from '../CircularTimer';
 import { CountdownOverlay } from '../CountdownOverlay';
@@ -76,7 +77,6 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [selectedCategoryId, setSelectedCategoryId] = useState('all');
   const [showForbidden, setShowForbidden] = useState(true);
   const [stage, setStage] = useState<Stage>('CATEGORY');
-  const [usedIds, setUsedIds] = useState<string[]>([]);
   const [turnIndex, setTurnIndex] = useState(0);
   const [roundCounter, setRoundCounter] = useState(1);
   const [timeExpired, setTimeExpired] = useState(false);
@@ -89,19 +89,14 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     categories.find((c) => c.id === selectedCategoryId) || categories[0];
 
   const pool = useMemo(() => {
-    const filtered =
-      selectedCategoryId === 'all'
-        ? SECRET_WORDS
-        : SECRET_WORDS.filter((item) => item.categoryId === selectedCategoryId);
-    const unused = filtered.filter((item) => !usedIds.includes(item.id));
-    return unused.length > 0 ? unused : filtered;
-  }, [selectedCategoryId, usedIds]);
+    return selectedCategoryId === 'all'
+      ? SECRET_WORDS
+      : SECRET_WORDS.filter((item) => item.categoryId === selectedCategoryId);
+  }, [selectedCategoryId]);
 
-  const [currentIndex, setCurrentIndex] = useState(() =>
-    Math.floor(Math.random() * SECRET_WORDS.length)
-  );
+  const [currentIndex, setCurrentIndex] = useState(0);
 
-  const currentItem = pool[currentIndex % pool.length] || SECRET_WORDS[0];
+  const currentItem = pool[currentIndex % Math.max(pool.length, 1)] || SECRET_WORDS[0];
   const currentPlayer = players[turnIndex % Math.max(players.length, 1)] || null;
   const otherPlayers = players.filter((p) => p.id !== currentPlayer?.id);
 
@@ -138,6 +133,10 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   }, [stage, isVisible, currentItem.id, settings.autoSpeak, speechText, lang]);
 
   const startSession = () => {
+    if (players.length < 2) {
+      setStage('PLAYERS');
+      return;
+    }
     soundFX.cardDeal(settings.soundEnabled);
     setTurnIndex(0);
     setRoundCounter(1);
@@ -146,13 +145,20 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     setTimeExpired(false);
     setBuzzerShaking(false);
     setRemainingSeconds(settings.secretWordSeconds);
-    setCurrentIndex(Math.floor(Math.random() * pool.length));
+    setCurrentIndex(
+      pickUnusedIndex(pool, `secret:${selectedCategoryId}`, (item) => item.id)
+    );
     setStage('SHIELD');
   };
 
   const nextTurnOrResults = (advanceTurn: boolean, keepPlaying = false) => {
-    setUsedIds((prev) => [...prev.slice(-50), currentItem.id]);
-    setCurrentIndex(Math.floor(Math.random() * pool.length));
+    const nextIdx = pickUnusedIndex(
+      pool,
+      `secret:${selectedCategoryId}`,
+      (item) => item.id,
+      currentIndex % Math.max(pool.length, 1)
+    );
+    setCurrentIndex(nextIdx);
     setTimeExpired(false);
     setBuzzerShaking(false);
     setRemainingSeconds(settings.secretWordSeconds);
@@ -587,6 +593,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       {stage === 'RESULTS' && (
         <div className="animate-card-deal">
           <GameResultsPodium
+            gameId="secret-word"
             title={isEn ? 'Secret Word Results' : 'نتائج كلمة السر'}
             players={players}
             language={lang}

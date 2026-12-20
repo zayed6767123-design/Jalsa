@@ -31,10 +31,26 @@ export function detectAndroidDevice(): boolean {
   return /android/i.test(window.navigator.userAgent || '');
 }
 
+export function detectIOSChrome(): boolean {
+  if (!detectIOSDevice()) return false;
+  return /CriOS/i.test(window.navigator.userAgent || '');
+}
+
+export function detectIOSOtherBrowser(): boolean {
+  if (!detectIOSDevice() || detectIOSChrome()) return false;
+  return /(FxiOS|EdgiOS|OPiOS|DuckDuckGo)/i.test(window.navigator.userAgent || '');
+}
+
+export function detectXiaomiDevice(): boolean {
+  if (!detectAndroidDevice()) return false;
+  const ua = window.navigator.userAgent || '';
+  return /(redmi|xiaomi|poco|miui|m2\d{3}|2\d{3}[a-z0-9]{4,})/i.test(ua);
+}
+
 export function detectInAppBrowser(): boolean {
   if (typeof window === 'undefined') return false;
   const ua = window.navigator.userAgent || '';
-  return /(Snapchat|Instagram|FBAN|FBAV|WhatsApp|BytedanceWebview|musical_ly|TikTok|Twitter|Line\/)/i.test(
+  return /(Snapchat|Instagram|FBAN|FBAV|FB_IAB|WhatsApp|Telegram|BytedanceWebview|musical_ly|TikTok|Twitter|Line\/)/i.test(
     ua
   );
 }
@@ -64,7 +80,10 @@ export function usePWAInstall() {
   });
   const [isInstalled, setIsInstalled] = useState<boolean>(() => detectStandaloneMode());
   const [isIOS] = useState<boolean>(() => detectIOSDevice());
+  const [isIOSChrome] = useState<boolean>(() => detectIOSChrome());
+  const [isIOSOtherBrowser] = useState<boolean>(() => detectIOSOtherBrowser());
   const [isAndroid] = useState<boolean>(() => detectAndroidDevice());
+  const [isXiaomi] = useState<boolean>(() => detectXiaomiDevice());
   const [isInAppBrowser] = useState<boolean>(() => detectInAppBrowser());
   const [isNonChromeAndroid] = useState<boolean>(() => detectNonChromeAndroidBrowser());
   const [chromeIntentUrl] = useState<string | null>(() => getChromeIntentUrl());
@@ -107,13 +126,17 @@ export function usePWAInstall() {
         ? (window.__jalsaDeferredPrompt as BeforeInstallPromptEvent | null)
         : null);
     if (!promptEvent) return false;
-    await promptEvent.prompt();
-    const { outcome } = await promptEvent.userChoice;
-    if (outcome === 'accepted') {
-      setIsInstalled(true);
-      window.__jalsaDeferredPrompt = null;
-      setDeferredPrompt(null);
-      return true;
+    try {
+      await promptEvent.prompt();
+      const { outcome } = await promptEvent.userChoice;
+      if (outcome === 'accepted') {
+        setIsInstalled(true);
+        window.__jalsaDeferredPrompt = null;
+        setDeferredPrompt(null);
+        return true;
+      }
+    } catch {
+      // Browser blocked or invalidated the prompt; caller will show manual steps
     }
     return false;
   };
@@ -122,7 +145,10 @@ export function usePWAInstall() {
     isInstallable: !!deferredPrompt,
     isInstalled,
     isIOS,
+    isIOSChrome,
+    isIOSOtherBrowser,
     isAndroid,
+    isXiaomi,
     isInAppBrowser,
     isNonChromeAndroid,
     chromeIntentUrl,

@@ -2,7 +2,13 @@ import { FirebaseError } from 'firebase/app';
 import { doc, increment, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { detectIOSDevice, detectStandaloneMode } from '../hooks/usePWAInstall';
-import { OperationType, db, handleFirestoreError, testConnection } from '../lib/firebase';
+import {
+  OperationType,
+  db,
+  handleFirestoreError,
+  isFirestoreUnavailableError,
+  testConnection,
+} from '../lib/firebase';
 import { GameId } from '../types/game';
 
 export type TelemetryPlatform = 'android' | 'ios' | 'desktop';
@@ -173,18 +179,7 @@ function enqueueBatch(patch: Partial<PendingCounterBatch>): void {
 }
 
 function isTransientNetworkError(error: unknown): boolean {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
-  if (error instanceof FirebaseError) {
-    return (
-      error.code === 'unavailable' ||
-      error.code === 'deadline-exceeded' ||
-      error.code === 'aborted' ||
-      error.code === 'cancelled' ||
-      error.code === 'internal'
-    );
-  }
-  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-  return msg.includes('offline') || msg.includes('network') || msg.includes('fetch');
+  return isFirestoreUnavailableError(error);
 }
 
 function shouldTryCreateOnUpdateError(error: unknown): boolean {

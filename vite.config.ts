@@ -113,8 +113,16 @@ export default defineConfig(() => {
           skipWaiting: true,
           clientsClaim: true,
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/google.*\.html$/, /^\/sitemap\.xml$/, /^\/robots\.txt$/],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2}'],
+          navigateFallbackDenylist: [/^\/google.*\.html$/, /^\/sitemap\.xml$/, /^\/robots\.txt$/, /^\/promo\//],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff2}'],
+          globIgnores: [
+            'promo/**',
+            'src/assets/images/**',
+            'assets/aistudio/**',
+            'google*.html',
+            'robots.txt',
+            'sitemap.xml',
+          ],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -171,6 +179,7 @@ export default defineConfig(() => {
       },
     ],
     build: {
+      target: ['es2019', 'chrome79', 'safari13', 'ios13'],
       sourcemap: false,
       chunkSizeWarningLimit: 1800,
       rolldownOptions: {
