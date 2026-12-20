@@ -45,20 +45,13 @@ import { detectStandaloneMode } from './hooks/usePWAInstall';
 import { ScoreboardView } from './components/ScoreboardView';
 import { SettingsView } from './components/SettingsView';
 
+import { BaraAlSalfaGame } from './components/games/BaraAlSalfaGame';
+import { CharadesGame } from './components/games/CharadesGame';
+import { MafiaGame } from './components/games/MafiaGame';
+import { SecretWordGame } from './components/games/SecretWordGame';
+
 const AdminStatsModal = lazy(() =>
   import('./components/AdminStatsModal').then((m) => ({ default: m.AdminStatsModal }))
-);
-const BaraAlSalfaGame = lazy(() =>
-  import('./components/games/BaraAlSalfaGame').then((m) => ({ default: m.BaraAlSalfaGame }))
-);
-const SecretWordGame = lazy(() =>
-  import('./components/games/SecretWordGame').then((m) => ({ default: m.SecretWordGame }))
-);
-const CharadesGame = lazy(() =>
-  import('./components/games/CharadesGame').then((m) => ({ default: m.CharadesGame }))
-);
-const MafiaGame = lazy(() =>
-  import('./components/games/MafiaGame').then((m) => ({ default: m.MafiaGame }))
 );
 
 const STORAGE_KEYS = {
@@ -559,17 +552,6 @@ export default function App() {
 
       {/* Main Content */}
       <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-4 pb-24 md:pb-10">
-        <Suspense
-          fallback={
-            activeGame ? (
-              <div className="game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-8 text-center">
-                <p className="text-sm font-extrabold text-[var(--text-muted)]">
-                  {isEn ? 'Loading game...' : 'جاري تحميل اللعبة...'}
-                </p>
-              </div>
-            ) : null
-          }
-        >
           {openedGames['bara-alsalfa'] && (
             <div className={activeTab === 'home' && activeGame === 'bara-alsalfa' ? 'block' : 'hidden'}>
               <BaraAlSalfaGame
@@ -626,7 +608,6 @@ export default function App() {
               />
             </div>
           )}
-        </Suspense>
 
         {activeTab === 'home' && !activeGame && (
           <div className="space-y-4">
