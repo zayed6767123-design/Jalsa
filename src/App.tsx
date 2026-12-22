@@ -294,6 +294,51 @@ export default function App() {
     setPlayers((prev) => prev.filter((p) => p.id !== id));
   };
 
+  const handleRenamePlayer = useCallback(
+    (id: string, rawName: string): boolean => {
+      const cleaned = rawName.trim();
+      if (!cleaned) return false;
+      const target = players.find((p) => p.id === id);
+      if (!target) return false;
+      const duplicate = players.some(
+        (p) => p.id !== id && p.name.toLowerCase() === cleaned.toLowerCase()
+      );
+      if (duplicate) return false;
+      const oldName = target.name;
+      setPlayers((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, name: cleaned } : p))
+      );
+      if (activeGroupId && oldName !== cleaned) {
+        setGroups((prev) =>
+          prev.map((g) => {
+            if (g.id !== activeGroupId) return g;
+            const matchCount = g.members.filter(
+              (m) => m.name.toLowerCase() === oldName.toLowerCase()
+            ).length;
+            if (matchCount !== 1) return g;
+            const alreadyTaken = g.members.some(
+              (m) =>
+                m.name.toLowerCase() !== oldName.toLowerCase() &&
+                m.name.toLowerCase() === cleaned.toLowerCase()
+            );
+            if (alreadyTaken) return g;
+            return {
+              ...g,
+              updatedAt: Date.now(),
+              members: g.members.map((m) =>
+                m.name.toLowerCase() === oldName.toLowerCase()
+                  ? { ...m, name: cleaned }
+                  : m
+              ),
+            };
+          })
+        );
+      }
+      return true;
+    },
+    [players, activeGroupId]
+  );
+
   const handleAwardPoint = (playerId: string, delta = 1) => {
     setPlayers((prev) =>
       prev.map((p) => (p.id === playerId ? { ...p, score: Math.max(0, p.score + delta) } : p))
@@ -560,6 +605,7 @@ export default function App() {
                 isVisible={activeTab === 'home' && activeGame === 'bara-alsalfa'}
                 onAddPlayer={handleAddPlayer}
                 onRemovePlayer={handleRemovePlayer}
+                onRenamePlayer={handleRenamePlayer}
                 onAwardPoint={handleAwardPoint}
                 onBack={() => setActiveGame(null)}
                 onActiveSessionChange={onBaraSessionChange}
@@ -574,6 +620,7 @@ export default function App() {
                 isVisible={activeTab === 'home' && activeGame === 'secret-word'}
                 onAddPlayer={handleAddPlayer}
                 onRemovePlayer={handleRemovePlayer}
+                onRenamePlayer={handleRenamePlayer}
                 onAwardPoint={handleAwardPoint}
                 onBack={() => setActiveGame(null)}
                 onActiveSessionChange={onSecretWordSessionChange}
@@ -588,6 +635,7 @@ export default function App() {
                 isVisible={activeTab === 'home' && activeGame === 'charades'}
                 onAddPlayer={handleAddPlayer}
                 onRemovePlayer={handleRemovePlayer}
+                onRenamePlayer={handleRenamePlayer}
                 onAwardPoint={handleAwardPoint}
                 onBack={() => setActiveGame(null)}
                 onActiveSessionChange={onCharadesSessionChange}
@@ -602,6 +650,7 @@ export default function App() {
                 isVisible={activeTab === 'home' && activeGame === 'mafia'}
                 onAddPlayer={handleAddPlayer}
                 onRemovePlayer={handleRemovePlayer}
+                onRenamePlayer={handleRenamePlayer}
                 onAwardPoint={handleAwardPoint}
                 onBack={() => setActiveGame(null)}
                 onActiveSessionChange={onMafiaSessionChange}

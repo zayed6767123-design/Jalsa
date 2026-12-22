@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Home, Image, RotateCcw, Share2 } from 'lucide-react';
+import { Check, Home, Image, LayoutGrid, RotateCcw, Share2, Users } from 'lucide-react';
 import { useSession } from '../context/SessionContext';
 import { PLAYER_ACCENTS } from '../data/gameData';
 import { AppLanguage, GameId, Player } from '../types/game';
@@ -19,7 +19,12 @@ interface GameResultsPodiumProps {
   soundEnabled?: boolean;
   roundPointsMap?: Record<string, number>;
   roundReasonsMap?: Record<string, string>;
+  playAgainLabel?: string;
+  editPlayersLabel?: string;
+  changeCategoryLabel?: string;
   onPlayAgain: () => void;
+  onEditPlayers?: () => void;
+  onChangeCategory?: () => void;
   onExitToGames: () => void;
 }
 
@@ -33,7 +38,12 @@ export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
   soundEnabled = true,
   roundPointsMap,
   roundReasonsMap,
+  playAgainLabel,
+  editPlayersLabel,
+  changeCategoryLabel,
   onPlayAgain,
+  onEditPlayers,
+  onChangeCategory,
   onExitToGames,
 }) => {
   const { groups, activeGroupId, recordMatch } = useSession();
@@ -290,30 +300,74 @@ export const GameResultsPodium: React.FC<GameResultsPodiumProps> = ({
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            soundFX.tap(soundEnabled);
-            onPlayAgain();
-          }}
-          className="btn-arcade min-h-[50px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
-        >
-          <RotateCcw className="w-4 h-4" />
-          <span>{isEn ? 'Play Again' : 'جولة جديدة'}</span>
-        </button>
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.tap(soundEnabled);
+              onPlayAgain();
+            }}
+            className="btn-arcade min-h-[50px] flex items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-3 sm:px-4 text-sm font-extrabold text-[var(--accent-fg)] cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              {playAgainLabel || (isEn ? 'Play Again' : 'جولة جديدة')}
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            soundFX.tap(soundEnabled);
-            onExitToGames();
-          }}
-          className="btn-arcade-soft min-h-[50px] flex items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] px-4 text-sm font-extrabold text-[var(--text-main)] cursor-pointer"
-        >
-          <Home className="w-4 h-4" />
-          <span>{isEn ? 'Games' : 'الألعاب'}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundFX.tap(soundEnabled);
+              onExitToGames();
+            }}
+            className="btn-arcade-soft min-h-[50px] flex items-center justify-center gap-2 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] px-3 sm:px-4 text-sm font-extrabold text-[var(--text-main)] cursor-pointer"
+          >
+            <Home className="w-4 h-4 shrink-0" />
+            <span className="truncate">{isEn ? 'Games' : 'الألعاب'}</span>
+          </button>
+        </div>
+
+        {(onEditPlayers || onChangeCategory) && (
+          <div
+            className={`grid gap-2.5 ${
+              onEditPlayers && onChangeCategory ? 'grid-cols-2' : 'grid-cols-1'
+            }`}
+          >
+            {onEditPlayers && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.tap(soundEnabled);
+                  onEditPlayers();
+                }}
+                className="btn-arcade-soft min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-xs sm:text-sm font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
+              >
+                <Users className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                <span className="truncate">
+                  {editPlayersLabel || (isEn ? 'Edit Players' : 'تعديل اللاعبين')}
+                </span>
+              </button>
+            )}
+
+            {onChangeCategory && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFX.tap(soundEnabled);
+                  onChangeCategory();
+                }}
+                className="btn-arcade-soft min-h-[46px] flex items-center justify-center gap-1.5 rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] px-3 text-xs sm:text-sm font-extrabold text-[var(--text-main)] hover:border-[var(--accent)] cursor-pointer"
+              >
+                <LayoutGrid className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                <span className="truncate">
+                  {changeCategoryLabel || (isEn ? 'Change Category' : 'تغيير الفئة')}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <VictoryShareModal

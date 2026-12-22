@@ -12,6 +12,7 @@ import { GameHudBar } from '../GameHudBar';
 import { GameResultsPodium } from '../GameResultsPodium';
 import { GameStepPlayers } from '../GameStepPlayers';
 import { PassPhoneShield } from '../PassPhoneShield';
+import { RoundEditBar } from '../RoundEditBar';
 import { SpeakButton } from '../SpeakButton';
 
 interface CharadesGameProps {
@@ -21,6 +22,7 @@ interface CharadesGameProps {
   onActiveSessionChange?: (active: boolean) => void;
   onAddPlayer: (name: string) => void;
   onRemovePlayer: (id: string) => void;
+  onRenamePlayer?: (id: string, newName: string) => boolean;
   onAwardPoint: (playerId: string, amount?: number) => void;
   onBack: () => void;
 }
@@ -74,6 +76,7 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
   onActiveSessionChange,
   onAddPlayer,
   onRemovePlayer,
+  onRenamePlayer,
   onAwardPoint,
   onBack,
 }) => {
@@ -145,6 +148,9 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
   useEffect(() => {
     if (!isVisible) {
       stopSpeech();
+      if (stage === 'RESULTS') {
+        setStage('CATEGORY');
+      }
       return;
     }
     if (stage === 'PLAYING' && settings.autoSpeak) {
@@ -278,8 +284,34 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
         }
         players={players}
         language={lang}
-        onBack={onBack}
+        onBack={() => {
+          stopSpeech();
+          if (stage === 'RESULTS') {
+            setStage('CATEGORY');
+          }
+          onBack();
+        }}
       />
+
+      {stage !== 'CATEGORY' && stage !== 'PLAYERS' && stage !== 'RESULTS' && (
+        <RoundEditBar
+          language={lang}
+          soundEnabled={settings.soundEnabled}
+          resetKey={stage}
+          onEditPlayers={() => {
+            stopSpeech();
+            setTimeExpired(false);
+            setRemainingSeconds(settings.charadesSeconds);
+            setStage('PLAYERS');
+          }}
+          onChangeCategory={() => {
+            stopSpeech();
+            setTimeExpired(false);
+            setRemainingSeconds(settings.charadesSeconds);
+            setStage('CATEGORY');
+          }}
+        />
+      )}
 
       {stage === 'CATEGORY' && (
         <div className="animate-card-deal game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4">
@@ -290,28 +322,42 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
             {isEn ? 'Choose Category' : 'اختر التصنيف'}
           </h3>
           <div className="grid grid-cols-2 gap-2.5">
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  soundFX.tap(settings.soundEnabled);
-                  setSelectedCategoryId(cat.id);
-                  setStage('PLAYERS');
-                }}
-                className="btn-arcade-soft min-h-[104px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 text-start hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between gap-2.5"
-              >
-                <div className="w-full flex items-start justify-between gap-2">
-                  <CategoryIconBadge categoryId={cat.id} size="md" />
-                  <span className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums pt-0.5">
-                    {isEn ? `${cat.count} cards` : `${cat.count} بطاقة`}
-                  </span>
-                </div>
-                <span className="block text-sm font-extrabold text-[var(--text-main)] leading-snug">
-                  {cat[lang]}
-                </span>
-              </button>
-            ))}
+            {categories.map((cat) => {
+              const isSelected = cat.id === selectedCategoryId;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    soundFX.tap(settings.soundEnabled);
+                    setSelectedCategoryId(cat.id);
+                    setStage('PLAYERS');
+                  }}
+                  className={`btn-arcade-soft min-h-[104px] rounded-2xl border-2 p-3.5 text-start cursor-pointer flex flex-col justify-between gap-2.5 ${
+                    isSelected
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                      : 'border-[var(--border-card)] bg-[var(--bg-subtle)] hover:border-[var(--accent)]'
+                  }`}
+                >
+                  <div className="w-full flex items-start justify-between gap-2">
+                    <CategoryIconBadge categoryId={cat.id} size="md" />
+                    <span className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums pt-0.5">
+                      {isEn ? `${cat.count} cards` : `${cat.count} بطاقة`}
+                    </span>
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="block text-sm font-extrabold text-[var(--text-main)] leading-snug">
+                      {cat[lang]}
+                    </span>
+                    {isSelected && (
+                      <span className="block text-[10px] font-extrabold text-[var(--accent)]">
+                        {isEn ? 'Current' : 'الفئة الحالية'}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -327,6 +373,7 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
             language={lang}
             onAddPlayer={onAddPlayer}
             onRemovePlayer={onRemovePlayer}
+            onRenamePlayer={onRenamePlayer}
             onBackToCategories={() => setStage('CATEGORY')}
             onStartGame={startSession}
           />
@@ -551,7 +598,12 @@ export const CharadesGame: React.FC<CharadesGameProps> = ({
             roundPointsMap={roundPoints}
             roundReasonsMap={roundReasons}
             onPlayAgain={startSession}
-            onExitToGames={onBack}
+            onEditPlayers={() => setStage('PLAYERS')}
+            onChangeCategory={() => setStage('CATEGORY')}
+            onExitToGames={() => {
+              setStage('CATEGORY');
+              onBack();
+            }}
           />
         </div>
       )}

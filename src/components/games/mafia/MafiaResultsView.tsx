@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppLanguage } from '../../../types/game';
+import { AppLanguage, Player } from '../../../types/game';
 import { MafiaRoleArt } from '../../GameIllustrations';
 import { GameResultsPodium } from '../../GameResultsPodium';
 import { MafiaParticipant, MafiaRole } from './mafiaUtils';
@@ -8,11 +8,13 @@ interface MafiaResultsViewProps {
   stageTitle: string;
   winningSide: 'mafia' | 'citizens';
   participants: MafiaParticipant[];
+  livePlayers?: Player[];
   language: AppLanguage;
   soundEnabled: boolean;
   roundPointsMap: Record<string, number>;
   roleLabels: Record<MafiaRole, string>;
   onPlayAgain: () => void;
+  onEditSetup?: () => void;
   onExitToGames: () => void;
 }
 
@@ -20,14 +22,21 @@ export const MafiaResultsView: React.FC<MafiaResultsViewProps> = ({
   stageTitle,
   winningSide,
   participants,
+  livePlayers,
   language,
   soundEnabled,
   roundPointsMap,
   roleLabels,
   onPlayAgain,
+  onEditSetup,
   onExitToGames,
 }) => {
   const isEn = language === 'en';
+  const resolvedParticipants = participants.map((p) => {
+    const live = livePlayers?.find((lp) => lp.id === p.player.id);
+    return live ? { ...p, player: live } : p;
+  });
+
   const headline =
     winningSide === 'mafia'
       ? isEn
@@ -53,7 +62,7 @@ export const MafiaResultsView: React.FC<MafiaResultsViewProps> = ({
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-start pt-1">
-          {participants.map((p) => (
+          {resolvedParticipants.map((p) => (
             <div
               key={p.player.id}
               className="rounded-xl border border-[var(--border-card)] bg-[var(--bg-card)] p-2.5 flex items-center gap-2"
@@ -76,14 +85,16 @@ export const MafiaResultsView: React.FC<MafiaResultsViewProps> = ({
         gameId="mafia"
         title={stageTitle}
         headlineOverride={headline}
-        players={participants.map((p) => p.player)}
+        players={resolvedParticipants.map((p) => p.player)}
         language={language}
         soundEnabled={soundEnabled}
         roundPointsMap={roundPointsMap}
         roundReasonsMap={Object.fromEntries(
-          participants.map((p) => [p.player.id, roleLabels[p.role]])
+          resolvedParticipants.map((p) => [p.player.id, roleLabels[p.role]])
         )}
         onPlayAgain={onPlayAgain}
+        onEditPlayers={onEditSetup}
+        editPlayersLabel={isEn ? 'Edit Players & Judge' : 'تعديل اللاعبين والحكم'}
         onExitToGames={onExitToGames}
       />
     </div>

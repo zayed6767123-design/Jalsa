@@ -26,6 +26,7 @@ import { soundFX, triggerHaptic } from '../../utils/sound';
 import { speakText, stopSpeech } from '../../utils/speech';
 import { GameHudBar } from '../GameHudBar';
 import { MafiaRoleArt } from '../GameIllustrations';
+import { RoundEditBar } from '../RoundEditBar';
 import { AutoNightTurnResult, MafiaAutoNightView } from './mafia/MafiaAutoNightView';
 import { MafiaAutoVoteView } from './mafia/MafiaAutoVoteView';
 import { MafiaResultsView } from './mafia/MafiaResultsView';
@@ -49,6 +50,7 @@ interface MafiaGameProps {
   onActiveSessionChange?: (active: boolean) => void;
   onAddPlayer: (name: string) => void;
   onRemovePlayer: (id: string) => void;
+  onRenamePlayer?: (id: string, newName: string) => boolean;
   onAwardPoint: (playerId: string, delta?: number) => void;
   onBack: () => void;
 }
@@ -62,6 +64,7 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
   onActiveSessionChange,
   onAddPlayer,
   onRemovePlayer,
+  onRenamePlayer,
   onAwardPoint,
   onBack,
 }) => {
@@ -165,6 +168,8 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
       stopSpeech();
       if (phase === 'day') {
         setDayTimerPaused(true);
+      } else if (phase === 'results') {
+        setPhase('setup');
       }
     }
     return () => {
@@ -236,7 +241,10 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
   };
 
   const startMafiaRound = () => {
-    if (!canStart) return;
+    if (!canStart) {
+      setPhase('setup');
+      return;
+    }
     soundFX.cardDeal(soundEnabled);
 
     const roleBag: Role[] = [
@@ -280,6 +288,8 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
       savedByDoctor: false,
       silencedId: null,
     });
+    setDaySecondsLeft(90);
+    setDayTimerPaused(false);
     setVoteTallies({});
     setEliminatedVotePlayerId(null);
     setWinningSide(null);
@@ -675,9 +685,28 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
         language={lang}
         onBack={() => {
           soundFX.tap(soundEnabled);
+          stopSpeech();
+          if (phase === 'results') {
+            setPhase('setup');
+          }
           onBack();
         }}
       />
+
+      {phase !== 'setup' && phase !== 'results' && (
+        <RoundEditBar
+          language={lang}
+          soundEnabled={soundEnabled}
+          resetKey={phase}
+          editPlayersLabel={isEn ? 'Edit Players & Judge' : 'تعديل اللاعبين والحكم'}
+          onEditPlayers={() => {
+            stopSpeech();
+            setDayTimerPaused(true);
+            setIsHoldingCard(false);
+            setPhase('setup');
+          }}
+        />
+      )}
 
       {/* PHASE 1: SETUP WITH MANDATORY HUMAN JUDGE & SAVED GROUPS */}
       {phase === 'setup' && (
@@ -707,6 +736,7 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
             if (judgePlayerId === id) setJudgePlayerId('external');
             onRemovePlayer(id);
           }}
+          onRenamePlayer={onRenamePlayer}
           onStartRound={startMafiaRound}
         />
       )}
@@ -1806,12 +1836,17 @@ export const MafiaGame: React.FC<MafiaGameProps> = ({
           stageTitle={stageTitle}
           winningSide={winningSide}
           participants={participants}
+          livePlayers={players}
           language={lang}
           soundEnabled={soundEnabled}
           roundPointsMap={roundPointsMap}
           roleLabels={roleLabels}
-          onPlayAgain={() => setPhase('setup')}
-          onExitToGames={onBack}
+          onPlayAgain={startMafiaRound}
+          onEditSetup={() => setPhase('setup')}
+          onExitToGames={() => {
+            setPhase('setup');
+            onBack();
+          }}
         />
       )}
     </div>

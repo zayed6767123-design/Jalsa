@@ -26,6 +26,7 @@ export const GroupSelectorBar: React.FC<GroupSelectorBarProps> = ({
     selectGroup,
     startWithoutGroup,
     createGroup,
+    updateGroupMembers,
     deleteGroup,
   } = useSession();
 
@@ -42,6 +43,13 @@ export const GroupSelectorBar: React.FC<GroupSelectorBarProps> = ({
     () => groups.find((g) => g.id === activeGroupId) || null,
     [groups, activeGroupId]
   );
+
+  const hasUnsavedGroupChanges = useMemo(() => {
+    if (!activeGroup) return false;
+    if (players.length === 0) return false;
+    if (activeGroup.members.length !== players.length) return true;
+    return players.some((p, idx) => p.name !== activeGroup.members[idx]?.name);
+  }, [activeGroup, players]);
 
   const openPicker = () => {
     soundFX.tap(soundEnabled);
@@ -143,6 +151,12 @@ export const GroupSelectorBar: React.FC<GroupSelectorBarProps> = ({
                 ? 'New Group'
                 : 'إنشاء مجموعة'}
         </span>
+        {hasUnsavedGroupChanges && (
+          <span
+            className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] shrink-0"
+            aria-hidden="true"
+          />
+        )}
       </button>
 
       {/* Clean Modal Sheet (portaled to document.body so parent cards never clip it) */}
@@ -249,7 +263,33 @@ export const GroupSelectorBar: React.FC<GroupSelectorBarProps> = ({
                     })}
                   </div>
 
-                  <div className="shrink-0 grid grid-cols-2 gap-2 px-4 pt-3 pb-4 border-t border-[var(--border-card)]/60 bg-[var(--bg-card)]">
+                  <div className="shrink-0 space-y-2 px-4 pt-3 pb-4 border-t border-[var(--border-card)]/60 bg-[var(--bg-card)]">
+                    {activeGroup && hasUnsavedGroupChanges && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateGroupMembers(
+                            activeGroup.id,
+                            players.map((p, idx) => ({
+                              name: p.name,
+                              accent: p.accent || PLAYER_ACCENTS[idx % PLAYER_ACCENTS.length],
+                            }))
+                          );
+                          soundFX.success(soundEnabled);
+                          closeModal();
+                        }}
+                        className="btn-arcade-soft w-full min-h-[42px] rounded-xl border-2 border-[var(--accent)] bg-[var(--accent-soft)] px-3 text-xs font-extrabold text-[var(--accent)] flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Check className="w-4 h-4 shrink-0" />
+                        <span className="truncate">
+                          {isEn
+                            ? `Save current list to "${activeGroup.name}"`
+                            : `حفظ الأسماء الحالية في «${activeGroup.name}»`}
+                        </span>
+                      </button>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -275,6 +315,7 @@ export const GroupSelectorBar: React.FC<GroupSelectorBarProps> = ({
                       <BookmarkPlus className="w-4 h-4 shrink-0" />
                       <span>{isEn ? 'Create Group' : 'مجموعة جديدة'}</span>
                     </button>
+                    </div>
                   </div>
                 </>
               ) : (

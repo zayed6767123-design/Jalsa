@@ -1,5 +1,5 @@
-import React from 'react';
-import { Bot, CheckCircle2, Crown, Play, Plus, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Bot, Check, CheckCircle2, Crown, Pencil, Play, Plus, X } from 'lucide-react';
 import { PLAYER_ACCENTS } from '../../../data/gameData';
 import { AppLanguage, Player } from '../../../types/game';
 import { soundFX } from '../../../utils/sound';
@@ -24,6 +24,7 @@ interface MafiaSetupViewProps {
   onSelectJudge: (id: string | 'external') => void;
   onAddPlayerSubmit: (e: React.FormEvent) => void;
   onRemovePlayer: (id: string) => void;
+  onRenamePlayer?: (id: string, newName: string) => boolean;
   onStartRound: () => void;
 }
 
@@ -44,10 +45,55 @@ export const MafiaSetupView: React.FC<MafiaSetupViewProps> = ({
   onSelectJudge,
   onAddPlayerSubmit,
   onRemovePlayer,
+  onRenamePlayer,
   onStartRound,
 }) => {
   const isEn = language === 'en';
   const isAuto = judgeMode === 'auto';
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingValue, setEditingValue] = useState('');
+  const [editError, setEditError] = useState('');
+
+  const startEditing = (player: Player) => {
+    soundFX.tap(soundEnabled);
+    setEditingId(player.id);
+    setEditingValue(player.name);
+    setEditError('');
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditingValue('');
+    setEditError('');
+  };
+
+  const commitEditing = (player: Player) => {
+    if (!onRenamePlayer) {
+      cancelEditing();
+      return;
+    }
+    const cleaned = editingValue.trim();
+    if (!cleaned) {
+      setEditError(isEn ? 'Enter a valid player name' : 'اكتب اسماً صحيحاً للاعب');
+      return;
+    }
+    if (
+      cleaned.toLowerCase() !== player.name.toLowerCase() &&
+      players.some((p) => p.id !== player.id && p.name.toLowerCase() === cleaned.toLowerCase())
+    ) {
+      setEditError(isEn ? 'This name already exists' : 'هذا الاسم موجود بالفعل');
+      return;
+    }
+    const ok = onRenamePlayer(player.id, cleaned);
+    if (!ok) {
+      setEditError(isEn ? 'Could not update name' : 'تعذر تعديل الاسم');
+      return;
+    }
+    soundFX.success(soundEnabled);
+    setEditingId(null);
+    setEditingValue('');
+    setEditError('');
+  };
 
   return (
     <div className="space-y-4">
@@ -236,7 +282,9 @@ export const MafiaSetupView: React.FC<MafiaSetupViewProps> = ({
           </button>
         </form>
 
-        {formError && <p className="text-xs font-bold text-red-500">{formError}</p>}
+        {(formError || editError) && (
+          <p className="text-xs font-bold text-red-500">{editError || formError}</p>
+        )}
 
         {players.length === 0 ? (
           <p className="text-xs text-[var(--text-muted)] text-center py-4">
@@ -245,53 +293,134 @@ export const MafiaSetupView: React.FC<MafiaSetupViewProps> = ({
               : 'أضف من 3 إلى 14 لاعباً للبدء (أقل من 3 لا تبدأ اللعبة)'}
           </p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {players.map((p, idx) => {
-              const isJudge = effectiveJudgeId === p.id;
-              return (
-                <div
-                  key={p.id}
-                  className={`flex items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 ${
-                    isJudge
-                      ? 'border-[var(--secondary)] bg-[var(--secondary-soft)]'
-                      : 'border-[var(--border-card)] bg-[var(--bg-subtle)]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
-                      style={{
-                        backgroundColor:
-                          p.accent || PLAYER_ACCENTS[idx % PLAYER_ACCENTS.length],
-                      }}
+          <div className="space-y-2">
+            {onRenamePlayer && (
+              <p className="text-[11px] font-semibold text-[var(--text-muted)] text-start">
+                {isEn
+                  ? 'Tap any name or the edit icon to rename without losing points.'
+                  : 'اضغط على أي اسم أو أيقونة القلم لتعديله بدون فقدان النقاط.'}
+              </p>
+            )}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {players.map((p, idx) => {
+                const isJudge = effectiveJudgeId === p.id;
+                const isEditing = editingId === p.id;
+                if (isEditing) {
+                  return (
+                    <div
+                      key={p.id}
+                      className="col-span-2 sm:col-span-3 flex items-center gap-1.5 rounded-xl border-2 border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-1.5 min-w-0"
                     >
-                      {isJudge ? <Crown className="w-3.5 h-3.5" /> : (Array.from(p.name)[0] || '?').toUpperCase()}
-                    </span>
-                    <div className="min-w-0 text-start">
-                      <span className="block text-xs font-bold text-[var(--text-main)] truncate">
-                        {p.name}
+                      <input
+                        type="text"
+                        maxLength={18}
+                        autoFocus
+                        value={editingValue}
+                        onChange={(e) => {
+                          setEditingValue(e.target.value);
+                          if (editError) setEditError('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            commitEditing(p);
+                          } else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            cancelEditing();
+                          }
+                        }}
+                        aria-label={isEn ? `Rename ${p.name}` : `تعديل اسم ${p.name}`}
+                        className="flex-1 min-w-0 min-h-[38px] rounded-lg border border-[var(--border-card)] bg-[var(--bg-card)] px-2.5 text-sm font-bold text-[var(--text-main)] focus:outline-none focus:border-[var(--accent)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => commitEditing(p)}
+                        aria-label={isEn ? 'Save name' : 'حفظ الاسم'}
+                        className="w-9 h-9 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center shrink-0 cursor-pointer"
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelEditing}
+                        aria-label={isEn ? 'Cancel rename' : 'إلغاء التعديل'}
+                        className="w-9 h-9 rounded-lg border border-[var(--border-card)] bg-[var(--bg-card)] text-[var(--text-muted)] flex items-center justify-center shrink-0 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={p.id}
+                    className={`flex items-center justify-between gap-1 rounded-xl border-2 px-2 sm:px-2.5 py-2 min-w-0 ${
+                      isJudge
+                        ? 'border-[var(--secondary)] bg-[var(--secondary-soft)]'
+                        : 'border-[var(--border-card)] bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onRenamePlayer && startEditing(p)}
+                      disabled={!onRenamePlayer}
+                      className={`flex items-center gap-1.5 min-w-0 flex-1 text-start ${
+                        onRenamePlayer ? 'cursor-pointer' : 'cursor-default'
+                      }`}
+                    >
+                      <span
+                        className="w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-bold text-white shrink-0"
+                        style={{
+                          backgroundColor:
+                            p.accent || PLAYER_ACCENTS[idx % PLAYER_ACCENTS.length],
+                        }}
+                      >
+                        {isJudge ? (
+                          <Crown className="w-3.5 h-3.5" />
+                        ) : (
+                          (Array.from(p.name || '?')[0] || '?').toUpperCase()
+                        )}
                       </span>
-                      {isJudge && (
-                        <span className="block text-[10px] font-extrabold text-[var(--secondary)]">
-                          {isEn ? 'Judge' : 'الحكم'}
+                      <div className="min-w-0 text-start">
+                        <span className="block text-xs font-bold text-[var(--text-main)] truncate">
+                          {p.name}
                         </span>
+                        {isJudge && (
+                          <span className="block text-[10px] font-extrabold text-[var(--secondary)]">
+                            {isEn ? 'Judge' : 'الحكم'}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {onRenamePlayer && (
+                        <button
+                          type="button"
+                          onClick={() => startEditing(p)}
+                          aria-label={isEn ? `Edit ${p.name}` : `تعديل ${p.name}`}
+                          className="w-7 h-7 flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--accent)] cursor-pointer shrink-0"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFX.tap(soundEnabled);
+                          if (editingId === p.id) cancelEditing();
+                          onRemovePlayer(p.id);
+                        }}
+                        aria-label={isEn ? `Remove ${p.name}` : `حذف ${p.name}`}
+                        className="w-7 h-7 flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-red-500 cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.tap(soundEnabled);
-                      onRemovePlayer(p.id);
-                    }}
-                    aria-label={isEn ? `Remove ${p.name}` : `حذف ${p.name}`}
-                    className="w-7 h-7 flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-red-500 cursor-pointer shrink-0"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         )}
 

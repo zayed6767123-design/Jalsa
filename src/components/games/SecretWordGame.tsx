@@ -18,6 +18,7 @@ import { GameHudBar } from '../GameHudBar';
 import { GameResultsPodium } from '../GameResultsPodium';
 import { GameStepPlayers } from '../GameStepPlayers';
 import { PassPhoneShield } from '../PassPhoneShield';
+import { RoundEditBar } from '../RoundEditBar';
 import { SpeakButton } from '../SpeakButton';
 
 interface SecretWordGameProps {
@@ -27,6 +28,7 @@ interface SecretWordGameProps {
   onActiveSessionChange?: (active: boolean) => void;
   onAddPlayer: (name: string) => void;
   onRemovePlayer: (id: string) => void;
+  onRenamePlayer?: (id: string, newName: string) => boolean;
   onAwardPoint: (playerId: string, amount?: number) => void;
   onBack: () => void;
 }
@@ -47,6 +49,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   onActiveSessionChange,
   onAddPlayer,
   onRemovePlayer,
+  onRenamePlayer,
   onAwardPoint,
   onBack,
 }) => {
@@ -122,6 +125,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   useEffect(() => {
     if (!isVisible) {
       stopSpeech();
+      if (stage === 'RESULTS') {
+        setStage('CATEGORY');
+      }
       return;
     }
     if (stage === 'PLAYING' && settings.autoSpeak) {
@@ -280,7 +286,13 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         }
         players={players}
         language={lang}
-        onBack={onBack}
+        onBack={() => {
+          stopSpeech();
+          if (stage === 'RESULTS') {
+            setStage('CATEGORY');
+          }
+          onBack();
+        }}
         rightSlot={
           <button
             type="button"
@@ -305,6 +317,28 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         }
       />
 
+      {stage !== 'CATEGORY' && stage !== 'PLAYERS' && stage !== 'RESULTS' && (
+        <RoundEditBar
+          language={lang}
+          soundEnabled={settings.soundEnabled}
+          resetKey={stage}
+          onEditPlayers={() => {
+            stopSpeech();
+            setTimeExpired(false);
+            setBuzzerShaking(false);
+            setRemainingSeconds(settings.secretWordSeconds);
+            setStage('PLAYERS');
+          }}
+          onChangeCategory={() => {
+            stopSpeech();
+            setTimeExpired(false);
+            setBuzzerShaking(false);
+            setRemainingSeconds(settings.secretWordSeconds);
+            setStage('CATEGORY');
+          }}
+        />
+      )}
+
       {stage === 'CATEGORY' && (
         <div className="animate-card-deal game-surface rounded-3xl border-2 border-[var(--border-card)] bg-[var(--bg-card)] p-4">
           <p className="text-xs font-extrabold text-[var(--accent)] mb-1 text-start">
@@ -314,28 +348,42 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             {isEn ? 'Choose Category' : 'اختر التصنيف'}
           </h3>
           <div className="grid grid-cols-2 gap-2.5">
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  soundFX.tap(settings.soundEnabled);
-                  setSelectedCategoryId(cat.id);
-                  setStage('PLAYERS');
-                }}
-                className="btn-arcade-soft min-h-[104px] rounded-2xl border-2 border-[var(--border-card)] bg-[var(--bg-subtle)] p-3.5 text-start hover:border-[var(--accent)] cursor-pointer flex flex-col justify-between gap-2.5"
-              >
-                <div className="w-full flex items-start justify-between gap-2">
-                  <CategoryIconBadge categoryId={cat.id} size="md" />
-                  <span className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums pt-0.5">
-                    {isEn ? `${cat.count} words` : `${cat.count} كلمة`}
-                  </span>
-                </div>
-                <span className="block text-sm font-extrabold text-[var(--text-main)] leading-snug">
-                  {cat[lang]}
-                </span>
-              </button>
-            ))}
+            {categories.map((cat) => {
+              const isSelected = cat.id === selectedCategoryId;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    soundFX.tap(settings.soundEnabled);
+                    setSelectedCategoryId(cat.id);
+                    setStage('PLAYERS');
+                  }}
+                  className={`btn-arcade-soft min-h-[104px] rounded-2xl border-2 p-3.5 text-start cursor-pointer flex flex-col justify-between gap-2.5 ${
+                    isSelected
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                      : 'border-[var(--border-card)] bg-[var(--bg-subtle)] hover:border-[var(--accent)]'
+                  }`}
+                >
+                  <div className="w-full flex items-start justify-between gap-2">
+                    <CategoryIconBadge categoryId={cat.id} size="md" />
+                    <span className="text-[11px] font-bold text-[var(--text-muted)] tabular-nums pt-0.5">
+                      {isEn ? `${cat.count} words` : `${cat.count} كلمة`}
+                    </span>
+                  </div>
+                  <div className="space-y-0.5">
+                    <span className="block text-sm font-extrabold text-[var(--text-main)] leading-snug">
+                      {cat[lang]}
+                    </span>
+                    {isSelected && (
+                      <span className="block text-[10px] font-extrabold text-[var(--accent)]">
+                        {isEn ? 'Current' : 'الفئة الحالية'}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -351,6 +399,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             language={lang}
             onAddPlayer={onAddPlayer}
             onRemovePlayer={onRemovePlayer}
+            onRenamePlayer={onRenamePlayer}
             onBackToCategories={() => setStage('CATEGORY')}
             onStartGame={startSession}
           />
@@ -601,7 +650,12 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             roundPointsMap={roundPoints}
             roundReasonsMap={roundReasons}
             onPlayAgain={startSession}
-            onExitToGames={onBack}
+            onEditPlayers={() => setStage('PLAYERS')}
+            onChangeCategory={() => setStage('CATEGORY')}
+            onExitToGames={() => {
+              setStage('CATEGORY');
+              onBack();
+            }}
           />
         </div>
       )}
